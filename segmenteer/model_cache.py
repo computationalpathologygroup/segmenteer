@@ -70,3 +70,40 @@ def promote_to_method_cache(source: str | Path, method: str, filename: str) -> P
         finally:
             stage.unlink(missing_ok=True)
         return target
+
+
+def prepared_value(method: str, key: str, default=None):
+    """Read installation asset metadata with explicit override precedence.
+
+    Parse metadata as data rather than shell code. Resolve relative paths within
+    the mounted model cache.
+    """
+    import json
+    if key in os.environ:
+        return os.environ[key]
+    root = get_method_model_dir(method)
+    path = root / 'prepared.json'
+    if not path.is_file():
+        return default
+    value = json.loads(path.read_text(encoding='utf-8')).get('values', {}).get(key)
+    if value is None:
+        return default
+    if isinstance(value, dict):
+        relative = Path(value['relative_path'])
+        if relative.is_absolute() or '..' in relative.parts:
+            raise ValueError(f'Invalid prepared asset path: {relative}')
+        return str(root / relative)
+    if not isinstance(value, str):
+        raise ValueError(f'Invalid prepared asset value: {key}')
+    return value
+
+
+def local_checkpoint(path: str | Path, expected_sha256: str | None = None) -> Path:
+    """Resolve a nonempty local checkpoint and verify its release identity if specified."""
+    from segmenteer.external_assets import sha256
+    resolved = Path(path).expanduser().resolve(strict=True)
+    if not resolved.is_file() or not resolved.stat().st_size:
+        raise ValueError(f"Invalid checkpoint file: {resolved}")
+    if expected_sha256 is not None and sha256(resolved) != expected_sha256:
+        raise ValueError(f"Checkpoint SHA-256 mismatch: {resolved}")
+    return resolved

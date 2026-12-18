@@ -13,7 +13,8 @@ from typing import Any, Iterable
 from segmenteer.io.predictions import read_prediction
 from segmenteer.io.ground_truth import resolve_ground_truth
 
-import yaml
+from segmenteer.io.mask_store import method_directories, read_configuration, stored_paths, stored_path
+from segmenteer.io.hpc_store import db_path
 
 _WSI_EXTENSIONS: tuple[str, ...] = (
     ".tiff",
@@ -93,11 +94,9 @@ def load_index(
     if gt_root is not None and not gt_root.is_dir():
         raise FileNotFoundError(f"Ground-truth directory does not exist: {gt_root}")
 
-    method_dirs = [
-        path
-        for path in sorted(run_root.iterdir(), key=lambda p: p.name.casefold())
-        if path.is_dir() and (path / "predictions").is_dir()
-    ]
+    prediction_root = run_root / 'predictions' if (run_root / 'predictions').is_dir() else run_root
+    new_dirs = [p for p in prediction_root.iterdir() if p.is_dir() and (p/'configuration.yaml').is_file()]
+    method_dirs = sorted(set(new_dirs) | set(method_directories(run_root)), key=lambda p:p.name)
     run_ids = [method_dir.name for method_dir in method_dirs]
     colors = _method_colors(run_ids)
     methods: dict[str, MethodInfo] = {}
@@ -120,14 +119,14 @@ def load_index(
             color=colors[run_id],
         )
         name = metadata["name"]
-        for prediction in sorted(
-            (
-                p
-                for p in (method_dir / "predictions").iterdir()
-                if p.is_file() and p.suffix.casefold() in (".geojson", ".xml")
-            ),
-            key=lambda p: p.name.casefold(),
-        ):
+        predictions = stored_paths(method_dir) if db_path(method_dir).is_file() else []
+        if (method_dir/'configuration.yaml').is_file():
+            predictions.extend(p for p in method_dir.iterdir() if p.is_file() and p.suffix.casefold() in ('.npz', '.geojson', '.xml'))
+        prediction_dir = method_dir / "predictions"
+        if prediction_dir.is_dir():
+            predictions.extend(p for p in prediction_dir.iterdir()
+                               if p.is_file() and p.suffix.casefold() in (".geojson", ".xml"))
+        for prediction in sorted(predictions, key=lambda p: p.name.casefold()):
             stem = prediction.stem
             stems.add(stem)
             scores.setdefault(stem, {})[run_id] = {
@@ -250,11 +249,16 @@ def load_index(
 
 
 def _find_annotation(root: Path, stem: str) -> Path | None:
-    for extension in (".geojson", ".xml"):
-        candidate = root / f"{stem}{extension}"
-        if candidate.is_file():
-            return candidate
-    return None
+    # Accept nested and flat prediction layouts.
+    candidates = [root]
+    if root.name == 'predictions':
+        candidates.extend((root.parent.parent/'predictions'/root.parent.name, root.parent))
+    for directory in candidates:
+        for extension in ('.npz', '.geojson', '.xml'):
+            candidate = directory / f'{stem}{extension}'
+            if candidate.is_file():
+                return candidate
+    return stored_path(root.parent, stem) if root.name == "predictions" else None
 
 
 def _manifest_stems(path: Path) -> list[str]:
@@ -269,13 +273,12 @@ def _manifest_stems(path: Path) -> list[str]:
 
 
 def _read_method_config(method_dir: Path) -> dict[str, Any]:
-    try:
-        payload = yaml.safe_load(
-            (method_dir / "config.yaml").read_text(encoding="utf-8")
-        )
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        return {}
-    return payload if isinstance(payload, dict) else {}
+    path = method_dir/'configuration.yaml'
+    if path.is_file():
+        import yaml
+        config = yaml.safe_load(path.read_text(encoding='utf-8'))
+        return {**config['configuration'], 'name': config.get('method')}
+    return read_configuration(method_dir) or {}
 
 
 def _method_metadata(method_dir: Path) -> dict[str, Any]:
@@ -334,11 +337,13 @@ def _method_metadata(method_dir: Path) -> dict[str, Any]:
         _deep_config_value(config, {"mpp"}),
     )
     target_mag = _first_float(
+        config.get("target_magnification"),
+        config_params.get("target_magnification"),
         config.get("target_mag"),
         config.get("target-mag"),
         config_params.get("target_mag"),
         config_params.get("target-mag"),
-        _deep_config_value(config, {"target_mag", "target-mag"}),
+        _deep_config_value(config, {"target_magnification", "target-magnification", "target_mag", "target-mag"}),
         run_params.get("target-mag"),
     )
     if is_trident:

@@ -18,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--output",
         required=True,
         metavar="DIR",
-        help="Runner experiment directory containing <method>/predictions/.",
+        help="Runner experiment directory containing configuration databases or prediction directories.",
     )
     parser.add_argument(
         "--ground-truth", metavar="DIR", help="Optional GeoJSON ground-truth directory."

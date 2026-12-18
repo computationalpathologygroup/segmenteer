@@ -10,64 +10,51 @@ Optional command-line overrides are available with ``python run.py --help``.
 import segmenteer as seg
 
 
-# =============================================================================
-# CONFIGURATION — edit this section
-# =============================================================================
+# Configuration
 
-# Dataset / process settings.
 SLIDE_ORDER = "smallest-first"  # "smallest-first" | "alphabetical"
 WORKERS: int | str = "auto"  # "auto" | positive integer
 BENCHMARK_DEVICE = "cpu"
 
 
-# =============================================================================
-# METHODS — add/remove configurations here
-# =============================================================================
+# Method configurations
 
 METHODS = [
-    seg.LiTissueSegmenter(mpp=20, min_area=1000),
-    seg.LiTissueSegmenter(mpp=10, min_area=1000),
-    seg.OtsuTissueSegmenter(mpp=20, min_area=1000),
-    seg.OtsuTissueSegmenter(mpp=10, min_area=1000),
-    seg.YenTissueSegmenter(mpp=20, min_area=1000),
-    seg.YenTissueSegmenter(mpp=10, min_area=1000),
+    seg.LiTissueSegmenter(mpp=20),
+    seg.LiTissueSegmenter(mpp=10),
+    seg.OtsuTissueSegmenter(mpp=20),
+    seg.OtsuTissueSegmenter(mpp=10),
+    seg.YenTissueSegmenter(mpp=20),
+    seg.YenTissueSegmenter(mpp=10),
     seg.MorphologicalSegmenter(
         mpp=20,
         disk_size=3,
-        min_area=1000,
     ),
     seg.MorphologicalSegmenter(
         mpp=10,
         disk_size=3,
-        min_area=1000,
     ),
     seg.WatershedTissueSegmenter(
         mpp=20,
         min_distance_um=200,
-        min_area=1000,
         merge_regions=True,
     ),
     seg.WatershedTissueSegmenter(
         mpp=10,
         min_distance_um=200,
-        min_area=1000,
         merge_regions=True,
     ),
     seg.HSVThresholdSegmenter(
         mpp=20,
-        min_area=1000,
     ),
     seg.HSVThresholdSegmenter(
         mpp=10,
-        min_area=1000,
     ),
     seg.HSVThreshold_v2(
         mpp=20,
-        min_area=1000,
     ),
     seg.HSVThreshold_v2(
         mpp=10,
-        min_area=1000,
     ),
     seg.FESISegmenter(mpp=20),
     seg.FESISegmenter(mpp=20, improved=False),
@@ -96,8 +83,6 @@ METHODS = [
     seg.BigPictureSegmenter(
         mpp=8,
         device=BENCHMARK_DEVICE,
-        select_largest_tissue_objects=True,
-        apply_hole_filling=False,
     ),
     seg.RTLucassenSlideSegmenter(mpp=7.04, device=BENCHMARK_DEVICE),
     # seg.TRIDENTRTLucassenSlideSegmenterSegmenter,

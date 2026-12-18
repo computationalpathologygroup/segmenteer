@@ -32,8 +32,7 @@ def _finite(value):
 def _timing_records(source):
     """Load validated per-slide timing records from a directory or CSV.
 
-    Per-prediction JSON records take precedence when present. A benchmark
-    timing CSV is used if the directory contains no valid JSON records.
+    Database records and legacy JSON take precedence over the CSV export.
     """
     from segmenteer.benchmark.timing import collect_timings
 
@@ -41,7 +40,7 @@ def _timing_records(source):
     if source.is_dir():
         records = collect_timings(source)
         if records:
-            return records, "per-prediction-json"
+            return records, "per-slide-records"
         source = source / "benchmark_timings.csv"
     if not source.is_file():
         return [], None
@@ -50,22 +49,29 @@ def _timing_records(source):
     return records, "benchmark-timings-csv"
 
 
-def _timing_lookup(records):
+def _timing_lookup(records, duration_field="segmentation_without_initialization_time_s"):
     by_run = defaultdict(dict)
     devices = defaultdict(set)
+    groups = defaultdict(set)
     for item in records:
+        if item.get("status", "success") not in ("success", "", None) or item.get("timing_provenance") == "inherited_from_source_experiment":
+            continue
         run = str(item.get("run_id") or "").strip()
         slide = normalize_slide(item.get("filename") or "")
-        seconds = _finite(item.get("total_processing_time_s"))
+        seconds = _finite(item.get(duration_field))
         if not run or not slide or seconds is None or seconds <= 0:
             continue
         prior = by_run[run].get(slide)
         if prior is not None and not math.isclose(prior, seconds, rel_tol=1e-8):
             raise ValueError(f"Conflicting timings for {run}: {slide}")
         by_run[run][slide] = seconds
+        groups[run].add(item.get("timing_group") or "untracked")
         device = str(item.get("device") or "").strip()
         if device:
             devices[run].add(device)
+    for run, group in groups.items():
+        if len(group) > 1:
+            raise ValueError(f"Mixed timing environments for {run}; supply a filtered timing CSV.")
     return by_run, devices
 
 
@@ -168,7 +174,7 @@ def _place_nearby_labels(fig, ax, selected, metric):
     return annotations
 
 
-def _draw(entries, output_dir, formats, dpi):
+def _draw(entries, output_dir, formats, dpi, duration_field):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -188,7 +194,7 @@ def _draw(entries, output_dir, formats, dpi):
             ax.text(.065, 1.065, title, transform=ax.transAxes,
                     fontsize=10, ha="left", va="bottom", color="black")
             ax.set_ylabel(f"Mean {title}", color="black", fontsize=8.5)
-            ax.set_xlabel("Mean processing time (s/slide)", color="black", fontsize=8.3, labelpad=8)
+            ax.set_xlabel("Mean segmentation time excl. setup (s/slide)" if duration_field == "segmentation_without_initialization_time_s" else "Mean processing time (s/slide)", color="black", fontsize=8.3, labelpad=8)
             ax.set_xscale("log")
             speeds = [e["seconds"] for e in entries]
             low = min(speeds) * .79
@@ -235,6 +241,7 @@ def generate_speed_accuracy_figure(
     rows, *, metrics, output_dir, timing_source=None,
     timing_scope="available", matched=False, min_method_slides=1, min_timing_slides=5,
     formats=("png", "svg"), dpi=250,
+    duration_field="segmentation_without_initialization_time_s",
 ):
     """Export Dice–time and NSD–time panels with a method-level data table.
 
@@ -250,8 +257,19 @@ def generate_speed_accuracy_figure(
     records, timing_origin = _timing_records(timing_source)
     if not records:
         return {"files": [], "methods": 0, "reason": f"No timing records found at {timing_source}"}
-    by_run, devices = _timing_lookup(records)
+    if duration_field not in ("segmentation_without_initialization_time_s", "segmentation_call_time_s", "total_processing_time_s"):
+        raise ValueError("Unsupported duration field")
+    by_run, devices = _timing_lookup(records, duration_field)
     entries = []
+    common = None
+    if matched:
+        candidates = []
+        for method in rows:
+            valid = {slide for slide, r in method['rows'].items() if _finite(r.get('dice')) is not None and _finite(r.get('nsd')) is not None and 0 <= float(r['dice']) <= 1 and 0 <= float(r['nsd']) <= 1}
+            eligible = valid & set(by_run.get(method['run_id'],{}))
+            if len(eligible) >= max(min_method_slides,min_timing_slides):
+                candidates.append(eligible)
+        common = set.intersection(*candidates) if candidates else set()
     for method in rows:
         run = method["run_id"]
         # Use the same valid per-slide scores for both accuracy metrics.
@@ -260,10 +278,14 @@ def generate_speed_accuracy_figure(
             dice, nsd = _finite(record.get("dice")), _finite(record.get("nsd"))
             if dice is not None and nsd is not None and 0 <= dice <= 1 and 0 <= nsd <= 1:
                 both.append((slide, dice, nsd))
+        if common is not None:
+            both = [x for x in both if x[0] in common]
+        if timing_scope == "matched" or common is not None:
+            both = [x for x in both if x[0] in by_run.get(run,{})]
         if len(both) < min_method_slides:
             continue
         timings = by_run.get(run, {})
-        if timing_scope == "matched":
+        if timing_scope == "matched" or common is not None:
             eligible = {slide for slide, _, _ in both}
             durations = [v for slide, v in timings.items() if slide in eligible]
         else:
@@ -282,11 +304,11 @@ def generate_speed_accuracy_figure(
     _pareto_flags(entries, "dice")
     _pareto_flags(entries, "nsd")
     output = Path(output_dir)
-    saved = _draw(entries, output, formats, dpi)
+    saved = _draw(entries, output, formats, dpi, duration_field)
     with (output / "pareto_speed_accuracy_data.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=[
             "run_id", "method", "mean_processing_s_per_slide", "mean_dice", "mean_nsd",
-            "n_accuracy_slides", "n_timing_slides", "device", "pareto_dice", "pareto_nsd",
+            "n_accuracy_slides", "n_timing_slides", "device", "duration_field", "pareto_dice", "pareto_nsd",
         ])
         writer.writeheader()
         for row in sorted(entries, key=lambda x: (x["seconds"], x["run_id"])):
@@ -294,13 +316,13 @@ def generate_speed_accuracy_figure(
                              "mean_processing_s_per_slide": f'{row["seconds"]:.8g}',
                              "mean_dice": f'{row["dice"]:.8g}', "mean_nsd": f'{row["nsd"]:.8g}',
                              "n_accuracy_slides": row["accuracy_n"], "n_timing_slides": row["timing_n"],
-                             "device": row["device"], "pareto_dice": row["pareto_dice"],
+                             "device": row["device"], "duration_field": duration_field, "pareto_dice": row["pareto_dice"],
                              "pareto_nsd": row["pareto_nsd"]})
     all_devices = set().union(*(devices.get(e["run_id"], set()) for e in entries))
     if len(all_devices) > 1:
         warnings.warn("Pareto plot mixes timing device labels; cross-device speed comparisons may be invalid", stacklevel=2)
     return {"files": saved, "methods": len(entries), "timing_source": timing_origin,
-            "timing_scope": timing_scope, "mixed_devices": len(all_devices) > 1,
+            "timing_scope": timing_scope, "duration_field": duration_field, "mixed_devices": len(all_devices) > 1,
             "source": str(timing_source),
             "notes": "Accuracy: paired Dice/NSD slide scores from current plotting cohort. "
                      "Speed: arithmetic mean of observed per-slide processing times; timing cohorts may differ "

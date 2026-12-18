@@ -364,10 +364,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/31/8a/d8bdc5ffd77183bc4359b93e40fc9ac45ad8516a04992aa2ff8bc6a17fa0/conflux_segmentation-0.5.0-py3-none-any.whl", hash = "sha256:fcc206027973bdd26795499ead20471962b7fb5f35c021415baa89ad838d318c", size = 14408, upload-time = "2025-12-20T20:42:37.117Z" },
 ]
 
-[package.optional-dependencies]
-onnx = [
-    { name = "onnxruntime" },
-]
 
 [[package]]
 name = "connected-components-3d"
@@ -1950,7 +1946,7 @@ wheels = [
 [[package]]
 name = "nnunetv2"
 version = "2.5.1"
-source = { git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=master#15eae3995c3fac9c0a31c6ac92b29eb36ecb903d" }
+source = { git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=15eae3995c3fac9c0a31c6ac92b29eb36ecb903d#15eae3995c3fac9c0a31c6ac92b29eb36ecb903d" }
 dependencies = [
     { name = "acvl-utils" },
     { name = "batchgenerators" },
@@ -3169,7 +3165,8 @@ dependencies = [
     { name = "geojson" },
     { name = "matplotlib" },
     { name = "numpy" },
-    { name = "onnxruntime-gpu" },
+    { name = "onnxruntime", marker = "platform_machine != 'x86_64' or sys_platform != 'linux'" },
+    { name = "onnxruntime-gpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "pillow" },
     { name = "pyyaml" },
     { name = "rasterio" },
@@ -3184,7 +3181,7 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "atlas-patch" },
-    { name = "conflux-segmentation", extra = ["onnx"] },
+    { name = "conflux-segmentation" },
     { name = "dask" },
     { name = "fastapi" },
     { name = "gdown" },
@@ -3192,7 +3189,6 @@ all = [
     { name = "huggingface-hub" },
     { name = "imagecodecs" },
     { name = "nnunetv2" },
-    { name = "onnxruntime" },
     { name = "opencv-python-headless" },
     { name = "openslide-bin" },
     { name = "openslide-python" },
@@ -3231,7 +3227,6 @@ canny = [
     { name = "opencv-python-headless" },
 ]
 cpg = [
-    { name = "onnxruntime" },
     { name = "torch", version = "2.7.1", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'linux'" },
     { name = "torch", version = "2.7.1+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torchvision", version = "0.22.1", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'linux'" },
@@ -3239,20 +3234,18 @@ cpg = [
     { name = "trident" },
 ]
 cx-tissueseg = [
-    { name = "conflux-segmentation", extra = ["onnx"] },
+    { name = "conflux-segmentation" },
     { name = "huggingface-hub" },
-    { name = "onnxruntime" },
 ]
 dev = [
     { name = "pytest" },
 ]
 dl = [
     { name = "atlas-patch" },
-    { name = "conflux-segmentation", extra = ["onnx"] },
+    { name = "conflux-segmentation" },
     { name = "gdown" },
     { name = "huggingface-hub" },
     { name = "nnunetv2" },
-    { name = "onnxruntime" },
     { name = "opencv-python-headless" },
     { name = "sam-2" },
     { name = "segmentation-models-pytorch" },
@@ -3367,9 +3360,9 @@ requires-dist = [
     { name = "atlas-patch", marker = "extra == 'all'", specifier = "==1.1.0" },
     { name = "atlas-patch", marker = "extra == 'atlaspatch-sam2'", specifier = "==1.1.0" },
     { name = "atlas-patch", marker = "extra == 'dl'", specifier = "==1.1.0" },
-    { name = "conflux-segmentation", extras = ["onnx"], marker = "extra == 'all'", specifier = ">=0.5.0" },
-    { name = "conflux-segmentation", extras = ["onnx"], marker = "extra == 'cx-tissueseg'", specifier = ">=0.5.0" },
-    { name = "conflux-segmentation", extras = ["onnx"], marker = "extra == 'dl'", specifier = ">=0.5.0" },
+    { name = "conflux-segmentation", marker = "extra == 'all'", specifier = ">=0.5.0" },
+    { name = "conflux-segmentation", marker = "extra == 'cx-tissueseg'", specifier = ">=0.5.0" },
+    { name = "conflux-segmentation", marker = "extra == 'dl'", specifier = ">=0.5.0" },
     { name = "dask", marker = "extra == 'all'", specifier = ">=2024.10.0" },
     { name = "dask", marker = "extra == 'entropymasker'", specifier = ">=2024.10.0" },
     { name = "fastapi", marker = "extra == 'all'", specifier = ">=0.115.0" },
@@ -3390,15 +3383,12 @@ requires-dist = [
     { name = "imagecodecs", marker = "extra == 'runtime'", specifier = ">=2025.3.30" },
     { name = "imagecodecs", marker = "extra == 'wsi'", specifier = ">=2025.3.30" },
     { name = "matplotlib", specifier = ">=3.10.8" },
-    { name = "nnunetv2", marker = "extra == 'all'", git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=master" },
-    { name = "nnunetv2", marker = "extra == 'dl'", git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=master" },
-    { name = "nnunetv2", marker = "extra == 'icgi'", git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=master" },
+    { name = "nnunetv2", marker = "extra == 'all'", git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=15eae3995c3fac9c0a31c6ac92b29eb36ecb903d" },
+    { name = "nnunetv2", marker = "extra == 'dl'", git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=15eae3995c3fac9c0a31c6ac92b29eb36ecb903d" },
+    { name = "nnunetv2", marker = "extra == 'icgi'", git = "https://github.com/icgi/Reliable-and-Efficient-Tissue-Segmentation-in-Whole-Slide-Images.git?rev=15eae3995c3fac9c0a31c6ac92b29eb36ecb903d" },
     { name = "numpy", specifier = ">=2.3.5,<2.4" },
-    { name = "onnxruntime", marker = "extra == 'all'", specifier = ">=1.24.4" },
-    { name = "onnxruntime", marker = "extra == 'cpg'", specifier = ">=1.24.4" },
-    { name = "onnxruntime", marker = "extra == 'cx-tissueseg'", specifier = ">=1.24.4" },
-    { name = "onnxruntime", marker = "extra == 'dl'", specifier = ">=1.24.4" },
-    { name = "onnxruntime-gpu", specifier = ">=1.32.0" },
+    { name = "onnxruntime", marker = "platform_machine != 'x86_64' or sys_platform != 'linux'", specifier = ">=1.24.4" },
+    { name = "onnxruntime-gpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = ">=1.32.0" },
     { name = "opencv-python-headless", marker = "extra == 'all'", specifier = ">=4.11.0.86" },
     { name = "opencv-python-headless", marker = "extra == 'background-subtractor'", specifier = ">=4.11.0.86" },
     { name = "opencv-python-headless", marker = "extra == 'canny'", specifier = ">=4.11.0.86" },

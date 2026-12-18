@@ -10,18 +10,26 @@ from collections.abc import Mapping
 
 # Architecture labels are based on the corresponding model implementations.
 _BY_CLASS = {
+    "HSVVirchow": "Virchow/published HSV rule",
+    "PathProfilerNative": "PathProfiler/U-Net (upstream)",
+    "HESTNative": "HEST/DeepLabV3-ResNet50 (upstream TRIDENT)",
     "HESTSegmenter": "HEST/DeepLabV3-ResNet50",
+    "GrandQCNative": "GrandQC/U-Net++ (upstream OpenSlide)",
     "GrandQCSegmenter": "GrandQC/U-Net++ (EfficientNet-B0)",
     "GrandQCPatchwiseSegmenter": "GrandQC patchwise/U-Net++ (EfficientNet-B0)",
+    "AtlasPatchSAM2Native": "AtlasPatch/SAM2.1-Hiera-T (upstream)",
     "AtlasPatchSAM2Segmenter": "AtlasPatch/SAM2.1-Hiera-T",
     "FastSAMSegmenter": "FastSAM/YOLOv8-seg",
+    "NKIAllStainsNative": "NKI All-Stains/MONAI U-Net (upstream)",
     "NKIAllStainsSegmenter": "NKI All-Stains/MONAI U-Net",
     "BigPictureSegmenter": "BigPicture/Resolution-agnostic CNN",
+    "RTLucassenSlideSegmenterV2": "RTLucassen/SlideSegmenter CNN v2",
     "RTLucassenSlideSegmenter": "RTLucassen/SlideSegmenter CNN",
     "ICGINnUNetV2Segmenter": "ICGI/nnU-Net v2 (10 µm/px)",
     "ICGIResEncSegmenter": "ICGI/nnU-Net v2 ResEnc (10 µm/px)",
     "CannyForegroundSegmenter": "Canny foreground/Canny + morphology (classical, 5 µm/px)",
     "DoublePassSegmenter": "Double-Pass/FilterGrays + downsampled K-means (classical)",
+    "CxTissueSegNative": "CxTissueSeg/U-Net (upstream, 40 µm/px)",
     "CxTissueSegSegmenter": "CxTissueSeg/U-Net (MobileNetV3-Small, 40 µm/px)",
 }
 
@@ -30,18 +38,26 @@ _BY_RUN_PREFIX = (
     ("canny_foreground_mpp5", _BY_CLASS["CannyForegroundSegmenter"]),
     ("double_pass_mpp10", _BY_CLASS["DoublePassSegmenter"]),
     ("icgi_resenc_mpp10", _BY_CLASS["ICGIResEncSegmenter"]),
+    ("cx-tissue-seg-native", _BY_CLASS["CxTissueSegNative"]),
     ("cx_tissue_seg_mpp40", _BY_CLASS["CxTissueSegSegmenter"]),
     ("icgi_nnunetv2_mpp10", _BY_CLASS["ICGINnUNetV2Segmenter"]),
     ("trident_grandqc", "TRIDENT GrandQC/U-Net++"),
     ("trident_hest", "TRIDENT HEST/DeepLabV3-ResNet50"),
+    ("pathprofiler-native", _BY_CLASS["PathProfilerNative"]),
     ("trident_pathprofiler", "TRIDENT PathProfiler/U-Net"),
+    ("trident_rtlucassen_v2", "TRIDENT RTLucassen/SlideSegmenter CNN v2"),
+    ("rtlucassen_v2", _BY_CLASS["RTLucassenSlideSegmenterV2"]),
     ("trident_rtlucassen", "TRIDENT RTLucassen/SlideSegmenter CNN"),
+    ("nki-all-stains-native", _BY_CLASS["NKIAllStainsNative"]),
     ("nki_all_stains", _BY_CLASS["NKIAllStainsSegmenter"]),
     ("bigpicture", _BY_CLASS["BigPictureSegmenter"]),
     ("rtlucassen", _BY_CLASS["RTLucassenSlideSegmenter"]),
+    ("grandqc-native", _BY_CLASS["GrandQCNative"]),
     ("grandqc_patchwise", _BY_CLASS["GrandQCPatchwiseSegmenter"]),
     ("grandqc_", _BY_CLASS["GrandQCSegmenter"]),
+    ("hest-native", _BY_CLASS["HESTNative"]),
     ("hest_deeplabv3", _BY_CLASS["HESTSegmenter"]),
+    ("atlaspatch-sam2-native", _BY_CLASS["AtlasPatchSAM2Native"]),
     ("atlaspatch_sam2", _BY_CLASS["AtlasPatchSAM2Segmenter"]),
     ("fastsam_", _BY_CLASS["FastSAMSegmenter"]),
 )
@@ -65,6 +81,8 @@ def architecture_label(
             return "TRIDENT GrandQC/U-Net++"
         if model_id == "pathprofiler":
             return "TRIDENT PathProfiler/U-Net"
+        if model_id == "rtlucassen_v2":
+            return "TRIDENT RTLucassen/SlideSegmenter CNN v2"
         if model_id == "rtlucassen":
             return "TRIDENT RTLucassen/SlideSegmenter CNN"
     if cls_name in _BY_CLASS:

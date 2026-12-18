@@ -1,9 +1,4 @@
-"""Method-first CLI: `segmenteer atlaspatch-sam2 --dataset slides.csv`.
-
-The legacy CLI and run.py remain independent. All predictions, run IDs,
-config.yaml files, timing information and resume semantics are produced by
-Segmenteer's existing benchmark implementation.
-"""
+"""Method selection, configuration validation and dataset execution."""
 from __future__ import annotations
 
 import argparse
@@ -113,7 +108,7 @@ def _make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", type=Path, help="Experiment directory (contains method run-ID subfolders)")
     parser.add_argument("--output-root", type=Path, help="Root for experiments (default: outputs)")
     parser.add_argument("--output-name", help=f"Experiment name (default: {DEFAULT_EXPERIMENT_NAME})")
-    parser.add_argument("--format", "--output-format", dest="output_format", choices=("geojson", "xml"), default=None)
+    parser.add_argument("--format", "--output-format", dest="output_format", choices=("geojson", "xml", "mask"), default=None)
     parser.add_argument("--workers", type=_workers_arg, default=None, help="Worker processes (default: 1, or 'auto')")
     parser.add_argument("--slide-order", choices=SLIDE_ORDERS, help="Ordering for directory datasets; CSV preserves row order")
     parser.add_argument("--wsi-reader", choices=("auto", "openslide", "tifffile"), help="WSI reading backend")
@@ -121,8 +116,10 @@ def _make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", "--checkpoint-path", dest="checkpoint_path", help="Override model checkpoint_path")
     parser.add_argument("--mask-threshold", type=float, default=None, help="AtlasPatch-SAM2 probability threshold")
     parser.add_argument("--min-area", type=int, default=None, help="Override min_area, when supported")
-    parser.add_argument("--mpp", type=float, default=None, help="Override target micrometres per pixel, when supported")
-    parser.add_argument("--set", action="append", default=[], metavar="KEY=YAML_VALUE", help="Method constructor override; repeatable. E.g. --set min_area=25")
+    resolution = parser.add_mutually_exclusive_group()
+    resolution.add_argument("--target-magnification", type=float, help="Method-specific target magnification")
+    resolution.add_argument("--mpp", type=float, default=None, help="Compatibility override: fixed physical MPP")
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=YAML_VALUE", help="Method constructor override; repeatable. E.g. --set batch_size=1")
     parser.add_argument("--dry-run", action="store_true", help="Validate dataset and config; do not initialize model or write outputs")
     parser.add_argument("--shard-index", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--shard-count", type=int, help=argparse.SUPPRESS)
@@ -163,13 +160,47 @@ def _resolve_config_method(requested: str, cfg: dict) -> str:
     return requested
 
 
+def _validate_output_policy(method: str, params: dict, output_format: str) -> None:
+    from segmenteer.cli.registry import NATIVE_EXPORT_METHODS
+    # Native vector export is derived from the unmodified binary prediction.
+    if output_format == "mask" or method in NATIVE_EXPORT_METHODS:
+        if params.get("min_area", 0) != 0 or params.get("min_area_um2") not in (None, 0):
+            raise ValueError("Native mask output does not allow additional area filtering.")
+        # These two adapters expose an actual upstream contour parameter, not
+        # a Segmenteer hole-filling operation. All other methods retain the guard.
+        if params.get("holes_are_tissue", False) and method not in ("hest-native", "tissueqc-native"):
+            raise ValueError("Native mask output does not allow hole filling.")
+        if method in ("atlaspatch-sam2", "atlaspatch-sam2-native"):
+            default_threshold = 0.0 if method == "atlaspatch-sam2-native" else 0.5
+            if params.get("mask_threshold", default_threshold) != default_threshold:
+                raise ValueError("AtlasPatch mask output does not allow threshold overrides.")
+
+
 def _validate_constructor(target: object, params: dict[str, Any], method: str | None = None) -> None:
+    from segmenteer.wsi.resolution import positive, validate_policy, PHYSICAL, SCANNER_RELATIVE, TRIDENT_DEFAULTS
+    if method in ("slidesegmenter-native", "nki-all-stains-native", "cx-tissue-seg-native", "atlaspatch-sam2-native", "pathprofiler-native", "grandqc-native", "hest-native", "bigpicture-native", "icgi-nnunetv2-native", "icgi-resenc-native", "double-pass-native", "tissueqc-native", "fesi-rakhlin-native", "entropy-masker-native", "histomicstk-native", "hsv-virchow"):
+        target.validate_reference_params(params)
+    supplied = [k for k in ('mpp', 'target_mag', 'target_magnification') if params.get(k) is not None]
+    if len(supplied) > 1:
+        raise ValueError('Specify only one of target_magnification, mpp or legacy target_mag.')
+    for key in supplied:
+        positive(params[key], key)
+    policy = params.get('resolution_policy')
+    if policy is not None:
+        validate_policy(policy)
+        if policy == SCANNER_RELATIVE and (not method or ('rtlucassen' not in method and method not in ('slidesegmenter-native', 'hsv-virchow')) or 'mpp' in supplied or 'target_mag' in supplied):
+            raise ValueError('Scanner-relative policy is only supported for methods that declare scanner-relative sampling.')
+    if method in ('atlaspatch-sam2', 'atlaspatch-sam2-native') and (('mpp' in supplied or 'target_mag' in supplied) or (params.get('target_magnification') is not None and params['target_magnification'] != 1.25)):
+        raise ValueError('AtlasPatch uses the upstream fixed 1.25x thumbnail; other resolutions are unsupported.')
     if method in TRIDENT_MODEL_IDS:
-        # TRIDENT exports are configured instances, not constructors. Their
-        # `segmenter` member is a lazy factory and must never be replaced by
-        # user YAML. Only public TRIDENT settings and a CLI-specific device
-        # override are supported.
-        allowed = {"model_id", "target_mag", "holes_are_tissue", "batch_size", "num_workers", "device"}
+        # Restrict TRIDENT overrides to supported model and inference parameters.
+        allowed = {"model_id", "target_mag", "target_magnification", "resolution_policy", "mpp", "holes_are_tissue", "batch_size", "num_workers", "device"}
+        if method in {"trident-cpg", "trident-pathprofiler", "trident-hest", "trident-grandqc"}:
+            allowed.add("checkpoint_path")
+            if method == "trident-cpg":
+                allowed.add("checkpoint_sha256")
+        if method in {"trident-rtlucassen", "trident-rtlucassen-v2"}:
+            allowed.add("model_dir")
         unknown = set(params) - allowed
         if unknown:
             raise ValueError(
@@ -184,8 +215,8 @@ def _validate_constructor(target: object, params: dict[str, Any], method: str | 
             )
         if "target_mag" in params and params["target_mag"] is not None and (
                 isinstance(params["target_mag"], bool)
-                or not isinstance(params["target_mag"], int) or params["target_mag"] < 1):
-            raise ValueError("TRIDENT target_mag must be a positive integer.")
+                or not isinstance(params["target_mag"], (int, float)) or not __import__("math").isfinite(params["target_mag"]) or params["target_mag"] <= 0):
+            raise ValueError("TRIDENT target_mag must be positive and finite.")
         if "holes_are_tissue" in params and not isinstance(params["holes_are_tissue"], bool):
             raise ValueError("TRIDENT holes_are_tissue must be a boolean.")
         if "batch_size" in params and (isinstance(params["batch_size"], bool)
@@ -198,11 +229,22 @@ def _validate_constructor(target: object, params: dict[str, Any], method: str | 
                 or not params["device"].strip()):
             raise ValueError("TRIDENT device must be a nonempty string.")
         return
+    if "target_mag" in supplied:
+        raise ValueError("Legacy target_mag is only supported for TRIDENT; use target_magnification.")
     if not isinstance(target, type):
         raise ValueError(f"Registered method {method!r} is not a class.")
     sig = inspect.signature(target)
+    # The native base-class constructor wrapper handles these options before
+    # calling each concrete constructor with its original physical MPP.
+    checked = dict(params)
+    if method not in ('atlaspatch-sam2', 'atlaspatch-sam2-native', 'nki-all-stains-native', 'pathprofiler-native', 'grandqc-native', 'hest-native', 'icgi-nnunetv2-native', 'icgi-resenc-native', 'double-pass-native', 'tissueqc-native', 'hsv-virchow'):
+        from segmenteer.wsi.resolution import nominal_mpp
+        mag = checked.pop('target_magnification', None)
+        checked.pop('resolution_policy', None)
+        if mag is not None:
+            checked['mpp'] = nominal_mpp(mag)
     try:
-        sig.bind(**params)
+        sig.bind(**checked)
     except TypeError as exc:
         raise ValueError(f"Invalid parameters for {target.__name__}: {exc}") from exc
     # Some Segmenteer constructors accept **kwargs; they validate downstream.
@@ -210,13 +252,41 @@ def _validate_constructor(target: object, params: dict[str, Any], method: str | 
 
 def _make_segmenter(target: object, params: dict[str, Any], method: str):
     if method in TRIDENT_MODEL_IDS:
-        # Do not mutate the module's cached singleton; subsequent calls must
-        # start with pristine options. The deferred model stays uninitialized.
+        # Copy the cached instance before applying options; retain lazy initialization.
+        from segmenteer.wsi.resolution import nominal_magnification, PHYSICAL, TRIDENT_DEFAULTS
         segmenter = copy.copy(target)
+        params = dict(params)
+        if method == "trident-cpg":
+            from segmenteer.methods.dl._trident_assets import cpg_checkpoint
+            from segmenteer.external_assets import sha256
+            checkpoint = cpg_checkpoint(params.get("checkpoint_path"))
+            digest = sha256(checkpoint)
+            if params.get("checkpoint_sha256") not in (None, digest):
+                raise ValueError(f"CPG checkpoint SHA-256 mismatch: {checkpoint}")
+            params.update(checkpoint_path=str(checkpoint), checkpoint_sha256=digest)
+        assets = {k: str(Path(params[k]).expanduser().resolve()) for k in ("checkpoint_path", "model_dir") if params.get(k) is not None}
+        if assets:
+            segmenter.segmenter = target.segmenter.with_assets(**assets)
+            params.update(assets)
+        if params.get('mpp') is not None:
+            params['target_magnification'] = nominal_magnification(params.pop('mpp'))
+            params['resolution_policy'] = PHYSICAL
+        params.pop('mpp', None)
+        if params.get('target_mag') is not None:
+            params['target_magnification'] = None
+            params['resolution_policy'] = PHYSICAL
+        elif params.get('target_magnification') is not None:
+            params['target_mag'] = None
+        elif params.get('target_mag') is None and 'target_mag' in params and 'target_magnification' not in params:
+            # Interpret null target magnification using nominal/vector semantics.
+            params['target_mag'] = 4.0 if method == 'trident-pathprofiler' else TRIDENT_DEFAULTS[TRIDENT_MODEL_IDS[method].casefold()][0]
+            params['target_magnification'] = None
+            params['resolution_policy'] = PHYSICAL
         for key, value in params.items():
             if key == "model_id":
                 value = TRIDENT_MODEL_IDS[method]
             setattr(segmenter, key, value)
+        segmenter.__post_init__()
         return segmenter
     return target(**params)
 
@@ -228,11 +298,17 @@ def _constructor_defaults(target: object, method: str) -> dict[str, Any]:
             if key != "segmenter" and not key.startswith("_")
             and isinstance(value, (str, int, float, bool, type(None)))
         }
-    return {
+    defaults = {
         key: p.default for key, p in inspect.signature(target).parameters.items()
         if p.default is not inspect.Parameter.empty
         and isinstance(p.default, (str, int, float, bool, type(None)))
     }
+    mag = getattr(target, "_DEFAULT_TARGET_MAGNIFICATION", None)
+    if mag is not None:
+        defaults.pop("mpp", None)
+        defaults["target_magnification"] = mag
+        defaults["resolution_policy"] = target._DEFAULT_RESOLUTION_POLICY
+    return defaults
 
 
 def _resolve_params(args: argparse.Namespace, cfg: dict, method: str | None = None) -> dict[str, Any]:
@@ -243,6 +319,7 @@ def _resolve_params(args: argparse.Namespace, cfg: dict, method: str | None = No
         "mask_threshold": args.mask_threshold,
         "min_area": args.min_area,
         "mpp": args.mpp,
+        "target_magnification": args.target_magnification,
     }
     explicit = {name: value for name, value in flag_params.items() if value is not None}
     extra = _parse_set(args.set)
@@ -299,8 +376,7 @@ def _spawn_shards(
 ) -> None:
     from segmenteer.benchmark.workflows import prepare_dataset_output
     from segmenteer.runner import _prepare_parallel_resume, _child_environment
-    from segmenteer.benchmark.timing import rebuild_timing_csv
-    from segmenteer.benchmark.console import BenchmarkReporter
+
 
     prepare_dataset_output(images=images, output_dir=output_dir, output_format=output_format)
     _prepare_parallel_resume([segmenter], output_dir, output_format)
@@ -320,7 +396,7 @@ def _spawn_shards(
                 ("--wsi-reader", args.wsi_reader), ("--device", args.device),
                 ("--checkpoint-path", args.checkpoint_path),
                 ("--mask-threshold", args.mask_threshold), ("--min-area", args.min_area),
-                ("--mpp", args.mpp),
+                ("--mpp", args.mpp), ("--target-magnification", args.target_magnification),
             ):
                 if value is not None:
                     command.extend((option, str(value)))
@@ -339,8 +415,6 @@ def _spawn_shards(
         for process in processes:
             process.wait()
         raise
-    summaries = rebuild_timing_csv(output_dir)
-    BenchmarkReporter().print_summary(summaries, expected_slides=len(images))
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -375,16 +449,19 @@ def _execute(args: argparse.Namespace) -> None:
         raise ValueError("path_column must be a nonempty string.")
     images = load_dataset(dataset, path_column=path_column, slide_order=order)
     output_dir = _resolve_output(args, cfg, cfg_path).resolve()
-    output_format = _selected(args.output_format, cfg, "output_format", "geojson")
-    if output_format not in ("geojson", "xml"):
-        raise ValueError("output_format must be 'geojson' or 'xml'.")
+    output_format = _selected(args.output_format, cfg, "output_format", "mask")
+    if method in ("slidesegmenter-native", "nki-all-stains-native", "cx-tissue-seg-native", "atlaspatch-sam2-native", "pathprofiler-native", "grandqc-native", "hest-native", "bigpicture-native", "icgi-nnunetv2-native", "icgi-resenc-native", "double-pass-native", "tissueqc-native", "fesi-rakhlin-native", "entropy-masker-native", "histomicstk-native", "hsv-virchow") and output_format != "mask":
+        raise ValueError(f"{method} requires --format mask.")
+    if output_format not in ("geojson", "xml", "mask"):
+        raise ValueError("output_format must be 'geojson', 'xml' or 'mask'.")
     wsi_reader = _selected(args.wsi_reader, cfg, "wsi_reader", None)
     if wsi_reader is not None:
         if wsi_reader not in ("auto", "openslide", "tifffile"):
             raise ValueError("wsi_reader must be auto, openslide or tifffile.")
         os.environ["WSI_READER"] = wsi_reader
     params = _resolve_params(args, cfg, method)
-    if method == "atlaspatch-sam2":
+    _validate_output_policy(method, params, output_format)
+    if method in ("atlaspatch-sam2", "atlaspatch-sam2-native"):
         _validate_atlas_params(params)
     target = get_class(method)
     _validate_constructor(target, params, method)
@@ -395,14 +472,11 @@ def _execute(args: argparse.Namespace) -> None:
         requested_workers = _workers_arg(str(requested_workers))
     except argparse.ArgumentTypeError as exc:
         raise ValueError(str(exc)) from exc
-    # Validate without constructing models or writing output in --dry-run mode.
-    # Auto with dry-run cannot know whether the resolved method uses an accelerator;
-    # report requested worker count rather than guessing.
+    # Dry-run validation does not construct models; automatic worker selection remains unresolved.
     if args.dry_run:
         import segmenteer
 
-        # Defaults shown here are constructor defaults, not runtime-resolved
-        # values (e.g. auto device selection happens on initialization).
+        # Constructor defaults precede runtime resolution, including automatic device selection.
         defaults = _constructor_defaults(target, method)
         target_class = target if isinstance(target, type) else type(target)
         print(yaml.safe_dump({
@@ -419,6 +493,8 @@ def _execute(args: argparse.Namespace) -> None:
         return
     segmenter = _make_segmenter(target, params, method)
     worker_count = min(_resolve_workers(requested_workers, [segmenter]), len(images))
+    if output_format == "mask" and worker_count > 1:
+        raise ValueError("Mask storage requires --workers 1")
     if (args.shard_index is None) != (args.shard_count is None):
         raise ValueError("Internal shard arguments must be provided together.")
     print(f"Method: {method} ({segmenter.name})")

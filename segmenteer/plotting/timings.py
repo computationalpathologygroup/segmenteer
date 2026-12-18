@@ -57,6 +57,10 @@ def _read_raw_timings(path):
                     "native_pixels": record.get("native_pixels"),
                     "device": record.get("device"),
                     "measurement_phase": record.get("measurement_phase"),
+                    "segmentation_call_time_s": record.get("segmentation_call_time_s"),
+                    "segmentation_without_initialization_time_s": record.get("segmentation_without_initialization_time_s"),
+                    "profiling_mode": record.get("profiling_mode"),
+                    **{key: record.get(key) for key in ("status", "schema_version", "warmup_completed", "timing_provenance", "timing_group", "session_id")},
                 }
             )
         return raw
@@ -75,19 +79,33 @@ def _read_raw_timings(path):
         return list(reader)
 
 
-def _read_timings(path, minimum, matched, exclude_first):
+def _read_timings(path, minimum, matched, exclude_first, timing_group=None, duration_field="total_processing_time_s"):
     if minimum < 1:
         raise ValueError("min_slides must be positive")
     raw = _read_raw_timings(path)
     methods = defaultdict(dict)
     for record in raw:
+        if timing_group is not None and record.get("timing_group") != timing_group:
+            continue
+        if record.get("status", "success") not in ("success", "", None):
+            continue
+        if record.get("timing_provenance") == "inherited_from_source_experiment":
+            continue
         run = (record.get("run_id") or "").strip()
         filename = (record.get("filename") or "").strip()
         if not run or not filename:
             continue
-        if exclude_first and record.get("measurement_phase") == "first_call_in_process":
-            continue
-        duration = _number(record.get("total_processing_time_s"))
+        if exclude_first:
+            if record.get("profiling_mode"):
+                if record.get("measurement_phase") == "first_call_in_process":
+                    continue
+            elif str(record.get("schema_version", "")) == "4":
+                # Select warmed runs when explicit measurement-phase data are unavailable.
+                if str(record.get("warmup_completed", "")).lower() not in ("true", "1"):
+                    continue
+            elif record.get("measurement_phase") == "first_call_in_process":
+                continue
+        duration = _number(record.get(duration_field))
         if duration is None:
             continue
         slide = _slide_key(filename)
@@ -103,6 +121,10 @@ def _read_timings(path, minimum, matched, exclude_first):
     methods = {run: recs for run, recs in methods.items() if len(recs) >= minimum}
     if not methods:
         raise ValueError("No method has enough valid slide-level timings")
+    for run, recs in methods.items():
+        groups = {r.get("timing_group") or "untracked" for r in recs.values()}
+        if len(groups) > 1:
+            raise ValueError(f"Mixed timing environments for {run}; select --timing-group or a filtered timing CSV.")
     if matched:
         common = set.intersection(*(set(recs) for recs in methods.values()))
         if not common:
@@ -236,7 +258,7 @@ def _format_log_tick(value, _position):
     return f"{value:g}"
 
 
-def _plot(rows, output, formats, dpi):
+def _plot(rows, output, formats, dpi, duration_field="total_processing_time_s"):
     import numpy as np
     import matplotlib
 
@@ -363,9 +385,9 @@ def _plot(rows, output, formats, dpi):
                     {
                         "run_id": entry["run_id"],
                         "method": entry["name"],
-                        "metric": "total_processing_time_s"
+                        "metric": duration_field
                         if panel_index == 0
-                        else "total_processing_seconds_per_native_megapixel",
+                        else f"{duration_field}_per_native_megapixel",
                         "n": len(values),
                         "median": float(np.median(values)),
                         "mean": float(np.mean(values)),
@@ -437,7 +459,9 @@ def _plot(rows, output, formats, dpi):
             "Processing time (s per native MP)", color=BLACK, fontsize=7.6, labelpad=6
         )
         left.set_title(
-            "a  Total processing time",
+            {"segmentation_call_time_s": "a  Segmentation call time",
+             "segmentation_without_initialization_time_s": "a  Segmentation time (excl. setup)",
+             "total_processing_time_s": "a  Total processing time"}[duration_field],
             loc="left",
             fontsize=8,
             fontweight="bold",
@@ -479,15 +503,19 @@ def generate_timing_figures(
     exclude_first_call=False,
     formats=("png", "svg"),
     dpi=300,
+    timing_group=None,
+    duration_field="segmentation_without_initialization_time_s",
 ):
     if not set(formats) <= {"png", "svg"} or not formats:
         raise ValueError("formats must contain png or svg")
     if dpi < 72:
         raise ValueError("dpi must be at least 72")
-    methods = _read_timings(timings, min_slides, matched, exclude_first_call)
+    if duration_field not in {"total_processing_time_s", "segmentation_call_time_s", "segmentation_without_initialization_time_s"}:
+        raise ValueError("Unsupported duration field")
+    methods = _read_timings(timings, min_slides, matched, exclude_first_call, timing_group, duration_field)
     rows = _prepare(methods)
     output = Path(output_dir)
-    generated, stats = _plot(rows, output, formats, dpi)
+    generated, stats = _plot(rows, output, formats, dpi, duration_field)
     with (output / "timing_plot_summary.csv").open(
         "w", newline="", encoding="utf-8"
     ) as handle:
@@ -511,13 +539,15 @@ def generate_timing_figures(
     manifest = {
         "timings": str(Path(timings).resolve()),
         "matched": matched,
+        "timing_group": timing_group,
+        "duration_field": duration_field,
         "excluded_first_call": exclude_first_call,
         "min_slides": min_slides,
         "method_count": len(rows),
         "n_unique_slides": len(set().union(*(set(m["records"]) for m in rows))),
         "method_order": [entry["run_id"] for entry in rows],
         "figures": generated,
-        "normalized_measure": "total_processing_time_s / (native_pixels / 1000000)",
+        "normalized_measure": f"{duration_field} / (native_pixels / 1000000)",
         "point_definition": "one valid slide-method timing record per panel",
         "box_definition": "25th-75th percentile, median, 1.5 IQR whiskers; no separate outlier markers",
     }
@@ -535,12 +565,14 @@ def main(argv=None):
         "--timings",
         type=Path,
         required=True,
-        help="Benchmark output directory containing method/timings/*.json, or benchmark_timings.csv",
+        help="Benchmark output directory (SQLite or legacy JSON), or benchmark_timings.csv",
     )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--min-slides", type=int, default=1)
     parser.add_argument("--matched", action="store_true")
     parser.add_argument("--exclude-first-call", action="store_true")
+    parser.add_argument("--timing-group", help="Select one recorded timing environment")
+    parser.add_argument("--duration-field", choices=("total_processing_time_s", "segmentation_call_time_s", "segmentation_without_initialization_time_s"), default="segmentation_without_initialization_time_s")
     parser.add_argument(
         "--formats", nargs="+", choices=("png", "svg"), default=("png", "svg")
     )
@@ -558,7 +590,7 @@ def main(argv=None):
         matched=args.matched,
         exclude_first_call=args.exclude_first_call,
         formats=args.formats,
-        dpi=args.dpi,
+        dpi=args.dpi, timing_group=args.timing_group, duration_field=args.duration_field,
     )
     print(
         f"Timing figures created: {result['method_count']} methods, {result['n_unique_slides']} slides; {output}"

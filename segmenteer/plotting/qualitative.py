@@ -556,9 +556,13 @@ def generate_qualitative_figures(
                 for extension in ("xml", "geojson")
             ]
             found = [path for path in choices if path.is_file()]
+            from segmenteer.io.mask_store import stored_path
+            native = stored_path(root / method["run_id"], stem)
+            if native is not None:
+                found.append(native)
             if len(found) != 1:
                 raise FileNotFoundError(
-                    f"Expected exactly one XML or GeoJSON prediction for {stem!r} and {method['run_id']!r}; found {len(found)}"
+                    f"Expected exactly one stored prediction for {stem!r} and {method['run_id']!r}; found {len(found)}"
                 )
             paths.append(found[0])
         image_inputs.append((slides[slide], gt_path, paths))

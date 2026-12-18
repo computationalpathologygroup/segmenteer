@@ -92,7 +92,7 @@ def _read_workbook(path):
 def normalize_slide(value):
     name = Path(str(value).replace("\\", "/")).name.strip()
     return re.sub(
-        r"\.(xml|geojson|svs|tif|tiff|ndpi|mrxs|scn|qptiff|ome\.tiff)$",
+        r"\.(mask|xml|geojson|svs|tif|tiff|ndpi|mrxs|scn|qptiff|ome\.tiff)$",
         "",
         name,
         flags=re.I,

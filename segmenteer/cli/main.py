@@ -34,7 +34,8 @@ def _instantiate_segmenters(
 
 def _legacy_main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="segmenteer", description="Tissue segmentation benchmarking CLI"
+        prog="segmenteer", description="Tissue segmentation CLI",
+        epilog="Subcommands: inference, prepare, evaluate, report, inspect, app. Use <command> --help for options."
     )
     parser.add_argument(
         "--wsi-reader",
@@ -205,17 +206,37 @@ def _legacy_main(argv: list[str] | None = None) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Dispatch new method-first commands, or preserve the original flag CLI."""
+    """Dispatch CLI commands and flag-based inference."""
     actual = list(sys.argv[1:]) if argv is None else list(argv)
+    if actual and actual[0] in ("inference", "prepare"):
+        models = Path(os.environ.get("SEGMENTEER_MODELS_DIR", Path(__file__).resolve().parents[2] / "models")).expanduser().resolve()
+        os.environ["SEGMENTEER_MODELS_DIR"] = str(models)
+        os.environ.setdefault("TORCH_HOME", str(models / "torch"))
+        os.environ.setdefault("HF_HOME", str(models / "huggingface"))
     if actual and actual[0] == "app":
         from segmenteer.app.__main__ import main as app_main
         return app_main(actual[1:])
-    if actual and actual[0] in ("multi-method", "benchmark"):
+    if actual and actual[0] == "inspect":
+        from segmenteer.cli.inspect_run import main as inspect_main
+        return inspect_main(actual[1:])
+    if actual and actual[0] in ("prepare", "evaluate", "report"):
+        # Execute preparation and reporting helpers in the selected interpreter.
+        import subprocess
+        root = Path(__file__).resolve().parents[2]
+        helper = {"prepare": root / "scripts/prepare_install.py",
+                  "evaluate": root / "evaluation/generic_eval.py",
+                  "report": root / "evaluation/generic_report.py"}[actual[0]]
+        env = os.environ.copy()
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(root), env.get("PYTHONPATH"))))
+        # The helpers use sibling imports; a script path supplies that directory.
+        env.pop("PYTHONSAFEPATH", None)
+        raise SystemExit(subprocess.call([sys.executable, str(helper), *actual[1:]], env=env))
+    if actual and actual[0] == "inference":
+        from segmenteer.cli.inference import main as inference_main
+        return inference_main(actual[1:])
+    if actual and actual[0] in ("multi-method", "benchmark", "benchmark-compact"):
         from segmenteer.cli.benchmark import main as benchmark_main
         return benchmark_main(actual[1:], command_name=actual[0])
-    if actual and actual[0] == "evaluate":
-        from segmenteer.benchmark.evaluation import main as evaluate_main
-        return evaluate_main(actual[1:])
     if actual and not actual[0].startswith("-"):
         from segmenteer.cli.commands import main as method_main
         return method_main(actual)

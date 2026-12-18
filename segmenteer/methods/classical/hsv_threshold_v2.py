@@ -38,6 +38,8 @@ def _parse_hsv_bound(values, name: str) -> list[int]:
 
 
 class HSVThreshold_v2(NumpySegmenter):
+    _algorithm_timing_phase = "algorithm_only"
+    _native_postprocessing_absent = True
     APPLY_TO_GRAYSCALE = False
 
     def __init__(

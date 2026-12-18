@@ -1,7 +1,9 @@
 from __future__ import annotations
+from segmenteer.io.hpc_store import db_path
 import hashlib
 import json
 import shutil
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -10,8 +12,9 @@ from segmenteer.io.predictions import (
     prediction_path,
     read_prediction,
 )
-from segmenteer.benchmark.timing import TIMINGS_DIR, load_timing, timing_path
+from segmenteer.benchmark.timing import TIMINGS_DIR, load_timing, timing_path, validate_timing
 from segmenteer.io.atomic import write_json_atomic
+from segmenteer.io.mask_store import DB_NAME, read_configuration, completed_row, record_from_row, validate_encoded, decode_prediction, MaskPrediction
 import yaml
 
 PREDICTIONS_DIR = "predictions"
@@ -45,7 +48,8 @@ class ResumeStats:
 
 
 class DatasetResumeStore:
-    def __init__(self, output_dir: Path | str, output_format: str = "geojson") -> None:
+    """Validate existing prediction and timing records before reuse."""
+    def __init__(self, output_dir: Path | str, output_format: str = "mask") -> None:
         self.output_dir = Path(output_dir)
         self.output_format = normalize_prediction_format(output_format)
         self.stats = ResumeStats()
@@ -55,13 +59,21 @@ class DatasetResumeStore:
         for run_id, expected in configurations.items():
             method_dir = self.output_dir / run_id
             prediction_dir = method_dir / PREDICTIONS_DIR
-            if not prediction_dir.exists():
+            if not prediction_dir.exists() and not db_path(method_dir).exists():
                 continue
-            saved = self._read_yaml(method_dir / CONFIG_FILE)
+            saved = read_configuration(method_dir) if self.output_format == "mask" else self._read_yaml(method_dir / CONFIG_FILE)
             if saved is not None and fingerprint(saved) == fingerprint(expected):
                 continue
-            self._clear_method_outputs(method_dir)
-            self.stats.invalidated_methods.append(run_id)
+            raise ValueError(f"Configuration mismatch for {run_id}; choose a new experiment directory rather than deleting previous results.")
+
+    @staticmethod
+    def _compatible_mode(timing, expected_benchmark, expected_profiling_mode):
+        measured = timing.get("benchmark_enabled", True)
+        if expected_benchmark is not None and measured != expected_benchmark:
+            return False
+        if measured and expected_profiling_mode is not None:
+            return timing.get("profiling_mode", "standard") == expected_profiling_mode
+        return True
 
     def load_completed(
         self,
@@ -72,6 +84,8 @@ class DatasetResumeStore:
         expected_method_name: str,
         retain_geometry: bool = True,
         expected_prediction_protocol: str | None = None,
+        expected_benchmark: bool | None = None,
+        expected_profiling_mode: str | None = None,
     ) -> tuple[ResumeArtifact | None, str]:
         del expected_method_name
         path = prediction_path(
@@ -79,6 +93,32 @@ class DatasetResumeStore:
             image_path.stem,
             self.output_format,
         )
+        if self.output_format == 'mask':
+            row = completed_row(self.output_dir / run_id, image_path.stem)
+            if row is None or row['status'] != 'success':
+                return None, 'not yet written'
+            try:
+                if row['filename'] != image_path.name:
+                    raise ValueError('Slide identity mismatch')
+                timing = validate_timing(record_from_row(row), run_id=run_id,
+                                         image_path=image_path, config=expected_config)
+                if timing is None:
+                    raise ValueError('Missing or incompatible timing')
+                if not self._compatible_mode(timing, expected_benchmark, expected_profiling_mode):
+                    return None, "incompatible measurement mode"
+                if expected_prediction_protocol is not None and timing.get('prediction_protocol') != expected_prediction_protocol:
+                    raise ValueError('Outdated prediction protocol')
+                meta = validate_encoded(row['prediction_blob'], row['prediction_metadata'], row['prediction_checksum'])
+                if meta.get('kind') != 'mask':
+                    raise ValueError('Existing prediction is a vector, not a native binary mask.')
+                prediction = {'type':'FeatureCollection','features':[]}
+                if retain_geometry:
+                    prediction = decode_prediction(row['prediction_blob'], meta)
+            except (OSError, ValueError, TypeError, KeyError, OverflowError, RuntimeError, zlib.error):
+                self.stats.invalid_artifacts += 1
+                return None, 'invalid stored prediction'
+            self.stats.reused += 1
+            return ResumeArtifact(prediction,timing), 'completed'
         if not path.exists():
             return (None, "not yet written")
         try:
@@ -115,6 +155,8 @@ class DatasetResumeStore:
         if timing is None:
             self.stats.invalid_artifacts += 1
             return (None, "missing or invalid benchmark timing")
+        if not self._compatible_mode(timing, expected_benchmark, expected_profiling_mode):
+            return None, "incompatible measurement mode"
         if (
             expected_prediction_protocol is not None
             and timing.get("prediction_protocol") != expected_prediction_protocol
@@ -153,6 +195,8 @@ class DatasetResumeStore:
         return (ResumeArtifact(prediction, timing), "completed")
 
     def discard_partial(self, run_id: str, image_stem: str) -> None:
+        if self.output_format == "mask":
+            return  # transactional replacement on next success; retain attempt history
         try:
             prediction_path(
                 self.output_dir / run_id / PREDICTIONS_DIR,
@@ -191,6 +235,7 @@ class DatasetResumeStore:
 
     @staticmethod
     def _clear_method_outputs(method_dir: Path) -> None:
+        db_path(method_dir).unlink(missing_ok=True)
         predictions = method_dir / PREDICTIONS_DIR
         if predictions.exists():
             shutil.rmtree(predictions)

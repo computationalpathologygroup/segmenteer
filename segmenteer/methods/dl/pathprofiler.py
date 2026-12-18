@@ -4,9 +4,13 @@ from typing import Any
 from segmenteer.model_cache import (
     find_local_model,
     get_method_model_dir,
-    promote_to_method_cache,
 )
-from segmenteer.external_assets import require_network
+from segmenteer.external_assets import atomic_https_download, sha256
+
+MODEL_REPO = "RendeiroLab/LazySlide-models-gpl"
+MODEL_REVISION = "60e9fe84d7543cbf249b63b7ed587b3826228985"
+MODEL_PATH = "PathProfiler/pathprofiler_tissue_seg_jit.pt"
+MODEL_SHA256 = "bcc3559f74ef5f7ed37a788c7173810305d6d690db6c71d1eb61167f2599616f"
 
 _TRIDENT_IMPORT_ERROR: Exception | None = None
 try:
@@ -35,46 +39,42 @@ def get_model_cache_dir() -> Path:
     return get_method_model_dir("pathprofiler")
 
 
+def prepare_pathprofiler_checkpoint(checkpoint_path=None) -> Path:
+    """Use the original LazySlide TorchScript export, including in offline images."""
+    if checkpoint_path is not None:
+        from segmenteer.model_cache import local_checkpoint
+        return local_checkpoint(checkpoint_path, MODEL_SHA256)
+    filename = Path(MODEL_PATH).name
+    existing = find_local_model("pathprofiler", filename)
+    if existing is not None:
+        if sha256(existing) != MODEL_SHA256:
+            raise ValueError(f"TRIDENT PathProfiler checkpoint SHA-256 mismatch: {existing}")
+        return existing
+    return atomic_https_download(
+        f"https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/{MODEL_PATH}",
+        get_model_cache_dir() / filename,
+        asset="TRIDENT PathProfiler official LazySlide TorchScript checkpoint",
+        expected_sha256=MODEL_SHA256,
+    )
+
+
 class LIBTRIDENTPathProfilerSegmenter(_TridentSegmentationModel):
-    def __init__(self, **build_kwargs: Any):
+    def __init__(self, checkpoint_path=None, **build_kwargs: Any):
         if not _TRIDENT_AVAILABLE or not _TORCH_AVAILABLE:
             cause = _TRIDENT_IMPORT_ERROR or _TORCH_IMPORT_ERROR
             raise ImportError(
                 "TRIDENTPathProfilerSegmenter requires Torch, torchvision, and Trident. Run: uv sync --extra pathprofiler"
             ) from cause
+        self.checkpoint_path = checkpoint_path
         super().__init__(**build_kwargs)
 
     def _build(self) -> tuple[nn.Module, transforms.Compose]:
-        model_ckpt_name = "PathProfiler/pathprofiler_tissue_seg_jit.pt"
-        checkpoint_file = Path(model_ckpt_name).name
-        weights_path = find_local_model("pathprofiler", checkpoint_file)
-        if weights_path is None:
-            if not getattr(_TridentSegmentationModel, "_has_internet", False):
-                raise FileNotFoundError(
-                    f"PathProfiler weights are not available locally. Download {model_ckpt_name} from RendeiroLab/LazySlide-models-gpl and place it below {get_model_cache_dir()}."
-                )
-            require_network(
-                "TRIDENT/SlideSegmenter unpinned Hugging Face snapshot", pinned=False
-            )
-            from huggingface_hub import snapshot_download
-
-            checkpoint_dir = Path(
-                snapshot_download(
-                    repo_id="RendeiroLab/LazySlide-models-gpl",
-                    repo_type="model",
-                    local_dir=get_model_cache_dir(),
-                    cache_dir=get_model_cache_dir(),
-                    allow_patterns=[model_ckpt_name],
-                )
-            )
-            weights_path = promote_to_method_cache(
-                checkpoint_dir / model_ckpt_name, "pathprofiler", checkpoint_file
-            )
+        weights_path = prepare_pathprofiler_checkpoint(self.checkpoint_path)
         model = torch.jit.load(str(weights_path), map_location="cpu")
         model.eval()
         self.input_size = 512
         self.precision = torch.float32
-        self.target_mag = 4
+        self.target_mag = 2.5
         eval_transforms = transforms.Compose(
             [
                 transforms.ToTensor(),

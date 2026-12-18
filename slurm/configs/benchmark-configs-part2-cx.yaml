@@ -1,3 +1,0 @@
-methods:
-  - name: cx-tissue-seg
-    params: {mpp: 40, device: "cpu"}

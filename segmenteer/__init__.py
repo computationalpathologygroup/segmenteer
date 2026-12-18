@@ -49,6 +49,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.classical.canny_foreground",
         "CannyForegroundSegmenter",
     ),
+    "DoublePassNative": ("segmenteer.methods.classical.double_pass_native", "DoublePassNative"),
     "DoublePassSegmenter": (
         "segmenteer.methods.classical.double_pass",
         "DoublePassSegmenter",
@@ -135,6 +136,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.classical.threshold",
         "YenTissueSegmenter",
     ),
+    "EntropyMaskerNative": ("segmenteer.methods.classical.entropy_masker_native", "EntropyMaskerNative"),
     "EntropyMaskerSegmenter": (
         "segmenteer.methods.classical.threshold",
         "EntropyMaskerSegmenter",
@@ -147,6 +149,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.classical.background_subtractor",
         "BackgroundSubtractorMOG2Segmenter",
     ),
+    "HSVVirchow": ("segmenteer.methods.classical.hsv_reference", "HSVVirchow"),
     "HSVThresholdSegmenter": (
         "segmenteer.methods.classical.hsv_threshold",
         "HSVThresholdSegmenter",
@@ -155,10 +158,12 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.classical.hsv_threshold_v2",
         "HSVThreshold_v2",
     ),
+    "HistomicsTKNative": ("segmenteer.methods.classical.histomicstk_native", "HistomicsTKNative"),
     "HistomicsTKTissueSegmenter": (
         "segmenteer.methods.classical.histomicstk",
         "HistomicsTKTissueSegmenter",
     ),
+    "FESIRakhlinNative": ("segmenteer.methods.classical.fesi_native", "FESIRakhlinNative"),
     "FESISegmenter": ("segmenteer.methods.classical.fesi", "FESISegmenter"),
     "OtsuTissueSegmenter": (
         "segmenteer.methods.classical.threshold",
@@ -168,12 +173,15 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.classical.morphological",
         "WatershedTissueSegmenter",
     ),
+    "AtlasPatchSAM2Native": ("segmenteer.methods.dl.atlaspatch_sam2", "AtlasPatchSAM2Native"),
     "AtlasPatchSAM2Segmenter": (
         "segmenteer.methods.dl.atlaspatch_sam2",
         "AtlasPatchSAM2Segmenter",
     ),
+    "BigPictureNative": ("segmenteer.methods.dl.bigpicture_native", "BigPictureNative"),
     "BigPictureSegmenter": ("segmenteer.methods.dl.bigpicture", "BigPictureSegmenter"),
     "FastSAMSegmenter": ("segmenteer.methods.dl.fastsam", "FastSAMSegmenter"),
+    "GrandQCNative": ("segmenteer.methods.dl.grandqc_native", "GrandQCNative"),
     "GrandQCSegmenter": ("segmenteer.methods.dl.grandqc", "GrandQCSegmenter"),
     "GrandQCPatchwiseSegmenter": (
         "segmenteer.methods.dl.grandqc_patchwise",
@@ -183,7 +191,15 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.dl.nki_all_stains",
         "NKIAllStainsSegmenter",
     ),
+    "TissueQCNative": ("segmenteer.methods.dl.tissueqc_native", "TissueQCNative"),
+    "HESTNative": ("segmenteer.methods.dl.hest_native", "HESTNative"),
     "HESTSegmenter": ("segmenteer.methods.dl.hest", "HESTSegmenter"),
+    "PathProfilerNative": ("segmenteer.methods.dl.pathprofiler_native", "PathProfilerNative"),
+    "NKIAllStainsNative": ("segmenteer.methods.dl.nki_all_stains_native", "NKIAllStainsNative"),
+    "SlideSegmenterNative": ("segmenteer.methods.dl.rtlucassen_original", "SlideSegmenterNative"),
+    "RTLucassenOriginalSegmenter": ("segmenteer.methods.dl.rtlucassen_original", "RTLucassenOriginalSegmenter"),
+    "RTLucassenSlideSegmenterV2": ("segmenteer.methods.dl.rtlucassen_v2", "RTLucassenSlideSegmenterV2"),
+    "TRIDENTRTLucassenSlideSegmenterV2": ("segmenteer.methods.dl.trident", "TRIDENTRTLucassenSlideSegmenterV2"),
     "RTLucassenSlideSegmenter": (
         "segmenteer.methods.dl.rtlucassen",
         "RTLucassenSlideSegmenter",
@@ -202,8 +218,11 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "segmenteer.methods.dl.trident",
         "TRIDENTRTLucassenSlideSegmenterSegmenter",
     ),
+    "ICGINnUNetV2Native": ("segmenteer.methods.dl.icgi_native", "ICGINnUNetV2Native"),
+    "ICGIResEncNative": ("segmenteer.methods.dl.icgi_native", "ICGIResEncNative"),
     "ICGINnUNetV2Segmenter": ("segmenteer.methods.dl.icgi", "ICGINnUNetV2Segmenter"),
     "ICGIResEncSegmenter": ("segmenteer.methods.dl.icgi", "ICGIResEncSegmenter"),
+    "CxTissueSegNative": ("segmenteer.methods.dl.cx_tissue_seg", "CxTissueSegNative"),
     "CxTissueSegSegmenter": (
         "segmenteer.methods.dl.cx_tissue_seg",
         "CxTissueSegSegmenter",

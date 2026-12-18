@@ -1,13 +1,20 @@
 from __future__ import annotations
 import functools
 import importlib
+import inspect
 import math
 import os
 import tempfile
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from enum import Enum, StrEnum
+from contextlib import ExitStack
+from enum import Enum
+try:
+    from enum import StrEnum
+except ImportError:  # Python 3.10 in the isolated original GrandQC runtime
+    class StrEnum(str, Enum):
+        __str__ = str.__str__
 from pathlib import Path
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Protocol, Union
@@ -21,6 +28,8 @@ from segmenteer.core.runtime import resolve_torch_device
 from segmenteer.benchmark.profiling import measure_phase
 from segmenteer.core.utils import mask_to_geojson, MASK_POLYGONIZATION_PROTOCOL
 from segmenteer.wsi.reader import NativeWSIReader
+from segmenteer.wsi.resolution import (PHYSICAL, SCANNER_RELATIVE, TRIDENT_DEFAULTS,
+    positive, validate_policy, nominal_mpp, nominal_magnification, resolve_target_mpp, scalar_mpp)
 
 
 def _reader_backend_from_env() -> "WSIBackend":
@@ -111,6 +120,10 @@ def segmenter_config_dict(segmenter: Any) -> dict:
         for key, value in vars(segmenter).items()
         if not key.startswith("_") and key not in _SKIP_ATTRS and (not callable(value))
     }
+    if isinstance(segmenter, NumpySegmenter) and segmenter._target_magnification is not None:
+        params.pop("mpp", None)
+        params["target_magnification"] = segmenter.target_magnification
+        params["resolution_policy"] = segmenter.resolution_policy
     return {
         "class": f"{cls.__module__}.{cls.__qualname__}",
         "params": params,
@@ -142,7 +155,43 @@ def _wrap_init_with_config(cls: type) -> None:
             yaml_params = _read_config(config).get("params") or {}
             kwargs = {**yaml_params, **kwargs}
         start = time.perf_counter()
-        orig_init(self, *args, **kwargs)
+        # Translate resolution before constructor validation; per-slide resolution is excluded from static configuration.
+        if isinstance(self, NumpySegmenter) and not getattr(self, "_resolution_init_active", False):
+            mag = kwargs.pop("target_magnification", None)
+            policy = kwargs.pop("resolution_policy", None)
+            bound = inspect.signature(orig_init).bind_partial(self, *args, **kwargs)
+            explicit_mpp = bound.arguments.get("mpp", kwargs.get("mpp")) is not None
+            if mag is not None and explicit_mpp:
+                raise ValueError("Specify target_magnification or mpp, not both.")
+            if mag is None and not explicit_mpp:
+                mag = self._DEFAULT_TARGET_MAGNIFICATION
+            if policy is not None:
+                validate_policy(policy)
+            if mag is None and policy is not None and policy != PHYSICAL:
+                raise ValueError("Scanner-relative policy requires target_magnification.")
+            if mag is not None:
+                mag = positive(mag)
+                policy = validate_policy(policy or self._DEFAULT_RESOLUTION_POLICY)
+                if (policy == SCANNER_RELATIVE and self._DEFAULT_RESOLUTION_POLICY != SCANNER_RELATIVE
+                        and not getattr(self, "_SUPPORTS_SCANNER_RELATIVE", False)):
+                    raise ValueError("This method specifies physical resolution, not scanner-relative magnification.")
+                if "mpp" in bound.arguments:
+                    bound.arguments["mpp"] = nominal_mpp(mag)
+                    args, kwargs = bound.args[1:], bound.kwargs
+                else:
+                    kwargs["mpp"] = nominal_mpp(mag)
+            else:
+                policy = PHYSICAL
+            self._resolution_init_active = True
+            try:
+                orig_init(self, *args, **kwargs)
+            finally:
+                self._resolution_init_active = False
+            self.mpp = positive(self.mpp, "mpp")
+            self._target_magnification = mag
+            self._resolution_policy = policy
+        else:
+            orig_init(self, *args, **kwargs)
         self._constructor_time_s = time.perf_counter() - start
 
     cls.__init__ = __init__
@@ -165,6 +214,19 @@ class Segmenter(Protocol):
 
 class NumpySegmenter(ABC):
     APPLY_TO_GRAYSCALE: bool = True
+    _ALLOW_OUTPUT_GRID_MISMATCH = False
+    _DEFAULT_TARGET_MAGNIFICATION = None
+    _DEFAULT_RESOLUTION_POLICY = PHYSICAL
+    _target_magnification = None
+    _resolution_policy = PHYSICAL
+
+    @property
+    def target_magnification(self):
+        return self._target_magnification if self._target_magnification is not None else nominal_magnification(self.mpp)
+
+    @property
+    def resolution_policy(self):
+        return self._resolution_policy
 
     @property
     def prediction_protocol(self) -> str:
@@ -203,19 +265,67 @@ class NumpySegmenter(ABC):
         pass
 
     def segment(self, path: Path) -> geojson.FeatureCollection:
-        with measure_phase("image_loading"):
-            wsi = self.reader.read(str(path))
-            image = self.load_numpy(wsi)
+        return self._segment_prediction(path, native=False)
+
+    def segment_native(self, path: Path):
+        """Preserve the algorithm's binary foreground without framework filtering."""
+        if self.min_area != 0 or self.min_area_um2 not in (None, 0):
+            raise ValueError("Native mask output does not allow additional area filtering.")
+        return self._segment_prediction(path, native=True)
+
+    def _segment_prediction(self, path: Path, *, native: bool):
+        with ExitStack() as stack:
+            with measure_phase("image_loading"):
+                if type(self.reader) is NativeWSIReader:
+                    wsi = stack.enter_context(self.reader.open(str(path)))
+                else:
+                    wsi = self.reader.read(str(path))
+                image = self.load_numpy(wsi)
+            return self._segment_loaded(wsi, image, native=native)
+
+    def _segment_loaded(self, wsi, image, *, native: bool):
         with measure_phase("preprocessing"):
             preprocessed = self._preprocess(image)
-        with measure_phase("algorithm"):
+        with measure_phase(getattr(self, "_algorithm_timing_phase", "algorithm")):
             mask = self._segment_numpy(preprocessed)
+        if native:
+            with measure_phase("output_conversion"):
+                from segmenteer.io.mask_store import MaskPrediction
+                mask = np.asarray(mask)
+                if mask.ndim != 2 or not mask.size or (mask.dtype.kind == 'f' and not np.isfinite(mask).all()):
+                    raise ValueError('Invalid segmentation mask')
+                if mask.shape != preprocessed.shape[:2]:
+                    if not self._ALLOW_OUTPUT_GRID_MISMATCH:
+                        raise ValueError(f'Native mask shape {mask.shape} differs from input grid {preprocessed.shape[:2]}.')
+                    # Upstream BigPicture can return a slightly different raster grid.
+                    # Preserve every predicted pixel and explicitly record the full-extent mapping.
+                    if getattr(self, '_last_resolution', None) is not None:
+                        self._last_resolution.update(
+                            input_grid_shape=list(preprocessed.shape[:2]),
+                            upstream_mask_shape=list(mask.shape),
+                            mask_grid_policy='upstream_raster_full_slide_extent',
+                        )
+                mask = mask.astype(bool, copy=False)
+                if getattr(self, '_last_resolution', None) is not None:
+                    self._last_resolution['effective_mask_mpp'] = list(self._effective_spacing(wsi, mask.shape))
+                width, height = self.reader.get_size(wsi, 0)
+                return MaskPrediction(mask, width, height, self.reader.get_mpp(wsi, 0))
         with measure_phase("polygon_conversion"):
             return self._convert_to_geojson(wsi, mask)
 
     def load_numpy(self, wsi):
-        image = self.reader.get_wsi_at_mpp(wsi, (self.mpp, self.mpp))
+        objective = None
+        scanner_mpp = self.reader.get_mpp(wsi, 0) if self.resolution_policy == SCANNER_RELATIVE else None
+        if self.resolution_policy == SCANNER_RELATIVE:
+            objective = self.reader.get_objective_power(wsi)
+        target = (self.mpp, self.mpp) if self._target_magnification is None else resolve_target_mpp(
+            self.target_magnification, self.resolution_policy, scanner_mpp=scanner_mpp, objective=objective)
+        image = self.reader.get_wsi_at_mpp(wsi, target)
         self._current_mpp = self._effective_spacing(wsi, image.shape)
+        self._last_resolution = dict(target_magnification=self.target_magnification,
+            resolution_policy=self.resolution_policy, scanner_magnification=objective,
+            resolved_mpp=list(target), effective_input_mpp=list(self._current_mpp),
+            effective_input_mpp_source="loaded_image_grid")
         return image
 
     def _preprocess(self, image: npt.NDArray[np.int_]) -> npt.NDArray[np.uint8]:
@@ -227,7 +337,7 @@ class NumpySegmenter(ABC):
         return skimage.util.img_as_ubyte(preprocessed)
 
     def _rgba_to_rgb(self, image):
-        return np.take(image, [0, 1, 2], 2)
+        return image[..., :3] if image.ndim == 3 else image
 
     def _effective_spacing(
         self, wsi: Any, image_shape: tuple[int, ...]
@@ -265,10 +375,12 @@ class NumpySegmenter(ABC):
 class TRIDENTSegmenter:
     segmenter: Any
     model_id: str = "Unknown"
-    target_mag: int | None = None
+    target_mag: float | None = None
     holes_are_tissue: bool = False
     batch_size: int = 8
     num_workers: int = 0
+    target_magnification: float | None = None
+    resolution_policy: str | None = None
     _MODEL_LABELS = {
         "hest": "HEST",
         "grandqc": "GrandQC",
@@ -284,9 +396,20 @@ class TRIDENTSegmenter:
         self.model_id = self._MODEL_LABELS.get(
             model_key, str(self.model_id).strip() or "Unknown"
         )
-        if self.target_mag is None and (not hasattr(self.segmenter, "resolve")):
-            declared = getattr(self.segmenter, "target_mag", 10)
-            self.target_mag = int(declared)
+        if self.target_mag is not None and self.target_magnification is not None:
+            raise ValueError("Specify target_magnification or legacy target_mag, not both.")
+        if self.target_mag is not None:
+            self.target_mag = positive(self.target_mag, "target_mag")
+            if self.resolution_policy not in (None, PHYSICAL):
+                raise ValueError("Legacy target_mag uses nominal magnification.")
+            self.resolution_policy = PHYSICAL
+        else:
+            default_mag, default_policy = TRIDENT_DEFAULTS.get(self.model_id.casefold(),
+                (getattr(self.segmenter, "target_mag", 10.0), PHYSICAL))
+            self.target_magnification = positive(self.target_magnification if self.target_magnification is not None else default_mag)
+            self.resolution_policy = validate_policy(self.resolution_policy or default_policy)
+            if self.resolution_policy == SCANNER_RELATIVE and default_policy != SCANNER_RELATIVE:
+                raise ValueError("This model specifies physical resolution.")
 
     @property
     def name(self) -> str:
@@ -297,9 +420,7 @@ class TRIDENTSegmenter:
         return f"TRIDENT {self.model_id}"
 
     def _best_device(self) -> str:
-        # A method-specific CLI --device override is stored on the instance
-        # and in its benchmark config; legacy TRIDENT instances continue to
-        # use the SEGMENTEER_TRIDENT_DEVICE environment variable unchanged.
+        # Persist explicit device overrides; legacy TRIDENT instances use SEGMENTEER_TRIDENT_DEVICE.
         configured = str(
             getattr(self, "device", None)
             or os.environ.get("SEGMENTEER_TRIDENT_DEVICE", "auto")
@@ -329,43 +450,78 @@ class TRIDENTSegmenter:
         return geojson.loads(json.dumps(payload))
 
     def segment(self, path: Path) -> geojson.FeatureCollection:
+        return self._segment_trident(path, native=False)
+
+    def segment_native(self, path: Path):
+        # Legacy target_mag controls sampling; only explicit vector requests invoke segment_tissue.
+        return self._segment_trident(path, native=True)
+
+    def _segment_trident(self, path: Path, *, native: bool):
         try:
             from trident.wsi_objects.OpenSlideWSI import OpenSlideWSI
         except ImportError as exc:
-            raise ImportError(
-                "Trident is required for this selected method. Run:\n  uv sync --extra trident"
-            ) from exc
-        if (
-            hasattr(self.segmenter, "resolve")
-            and getattr(self.segmenter, "_model", None) is None
-        ):
-            with measure_phase("model_initialization"):
-                model = self.segmenter.resolve()
-        else:
-            model = (
-                self.segmenter.resolve()
-                if hasattr(self.segmenter, "resolve")
-                else self.segmenter
-            )
-        target_mag = self.target_mag
-        if target_mag is None:
-            target_mag = getattr(model, "target_mag", 10)
+            raise ImportError("Trident is required. Run: uv sync --extra trident") from exc
+        if native and self.holes_are_tissue:
+            raise ValueError("holes_are_tissue is vector postprocessing; request vector output explicitly.")
         with measure_phase("image_loading"):
-            wsi = OpenSlideWSI(str(path))
+            # TRIDENT rounds inferred MPP; give it the same calibrated source
+            # spacing as the native reader via its documented constructor.
+            reader = NativeWSIReader("openslide")
+            with reader.open(path) as handle:
+                spacing = reader.get_mpp(handle, 0)
+                source_mpp = scalar_mpp(spacing)
+                from segmenteer.wsi.resolution import scalar_calibration_metadata
+                width, height = reader.get_size(handle, 0)
+                objective = (reader.get_objective_power(handle)
+                             if self.resolution_policy == SCANNER_RELATIVE else None)
+            if self.target_mag is not None:
+                # Accept supported CLI and YAML option aliases.
+                mag = int(self.target_mag) if self.model_id.casefold() == "rtlucassen" else self.target_mag
+                target = nominal_mpp(mag)
+                requested_mag = self.target_mag
+                policy = "legacy_nominal"
+            else:
+                requested_mag = self.target_magnification
+                policy = self.resolution_policy
+                target = scalar_mpp(resolve_target_mpp(requested_mag, policy, scanner_mpp=spacing, objective=objective))
+                mag = nominal_magnification(target)
+            self._last_resolution = dict(target_magnification=requested_mag,
+                resolution_policy=policy, scanner_magnification=objective,
+                resolved_mpp=[target, target], trident_target_mag=mag,
+                scalar_calibration=scalar_calibration_metadata(spacing, source_mpp))
+            wsi = OpenSlideWSI(str(path), mpp=source_mpp)
         try:
+            if hasattr(self.segmenter, "resolve") and getattr(self.segmenter, "_model", None) is None:
+                with measure_phase("model_initialization"):
+                    model = self.segmenter.resolve()
+            else:
+                model = self.segmenter.resolve() if hasattr(self.segmenter, "resolve") else self.segmenter
+            options = dict(segmentation_model=model, target_mag=mag,
+                batch_size=self.batch_size, device=self._best_device(), num_workers=self.num_workers)
             with measure_phase("algorithm"):
-                result = wsi.segment_tissue(
-                    segmentation_model=model,
-                    target_mag=int(target_mag),
-                    holes_are_tissue=self.holes_are_tissue,
-                    batch_size=self.batch_size,
-                    device=self._best_device(),
-                    num_workers=self.num_workers,
-                )
+                if native:
+                    mask, reduction = wsi.segment_semantic(**options, return_contours=False)
+                else:
+                    result = wsi.segment_tissue(**options, holes_are_tissue=self.holes_are_tissue)
+            if native:
+                with measure_phase("output_conversion"):
+                    from segmenteer.io.mask_store import MaskPrediction
+                    mask = np.asarray(mask)
+                    expected = (round(height * source_mpp / target), round(width * source_mpp / target))
+                    if mask.ndim != 2 or mask.shape != expected or not all(expected):
+                        raise ValueError(f"TRIDENT prediction shape {mask.shape} differs from calibrated grid {expected}.")
+                    if not math.isclose(float(reduction), source_mpp / target, rel_tol=1e-9):
+                        raise ValueError("TRIDENT returned inconsistent reduction factor.")
+                    self._last_resolution["effective_mask_mpp"] = [spacing[0]*width/mask.shape[1], spacing[1]*height/mask.shape[0]]
+                    self._last_resolution["effective_input_mpp"] = [spacing[0]*width/expected[1], spacing[1]*height/expected[0]]
+                    self._last_resolution["effective_input_mpp_source"] = "upstream_semantic_grid"
+                    return MaskPrediction(mask > 0, width, height, spacing)
             with measure_phase("polygon_conversion"):
                 return self._as_feature_collection(result)
         finally:
             close = getattr(wsi, "close", None)
+            if not callable(close):
+                close = getattr(getattr(wsi, "img", None), "close", None)
             if callable(close):
                 close()
 

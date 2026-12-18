@@ -15,6 +15,7 @@ import inspect
 import numpy as np
 
 from segmenteer.core.base import NumpySegmenter
+from segmenteer.benchmark.profiling import measure_phase
 
 
 def _remove_small_holes(mask: np.ndarray, area_threshold: int) -> np.ndarray:
@@ -108,22 +109,25 @@ class CannyForegroundSegmenter(NumpySegmenter):
             ) from exc
 
         # The reference method applies Canny to RGB without grayscale conversion.
-        edges = cv2.Canny(
-            image, self.low_threshold, self.high_threshold, apertureSize=3
-        )
-        kernel = cv2.getStructuringElement(
-            cv2.MORPH_RECT,
-            (self.kernel_size, self.kernel_size),
-        )
-        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel) > 0
-        filled = _remove_small_holes(closed, self.hole_area_px)
-        opened = (
-            cv2.morphologyEx(
-                np.asarray(filled, dtype=np.uint8),
-                cv2.MORPH_OPEN,
-                kernel,
+        with measure_phase("algorithm_only"):
+            edges = cv2.Canny(
+                image, self.low_threshold, self.high_threshold, apertureSize=3
             )
-            > 0
-        )
-        cleaned = _remove_small_objects(opened, self.min_object_area_px)
-        return np.asarray(cleaned, dtype=bool)
+        with measure_phase("native_postprocessing"):
+            kernel = cv2.getStructuringElement(
+                cv2.MORPH_RECT,
+                (self.kernel_size, self.kernel_size),
+            )
+            closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel) > 0
+            filled = _remove_small_holes(closed, self.hole_area_px)
+            opened = (
+                cv2.morphologyEx(
+                    np.asarray(filled, dtype=np.uint8),
+                    cv2.MORPH_OPEN,
+                    kernel,
+                )
+                > 0
+            )
+            cleaned = _remove_small_objects(opened, self.min_object_area_px)
+        with measure_phase("output_conversion"):
+            return np.asarray(cleaned, dtype=bool)
