@@ -82,7 +82,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
       0) : ;; \
       *) echo 'EMBED_MODELS must be 0 or 1' >&2; exit 2 ;; \
     esac; \
-    /app/.venv/bin/python -c 'from importlib.metadata import version; expected={"torch":"2.7.1+cu128","torchvision":"0.22.1+cu128","tensorflow":"2.21.0"}; actual={name:version(name) for name in expected}; assert actual==expected, (actual,expected); print("Locked framework versions:", actual)'; \
+    /app/.venv/bin/python -c 'from importlib.metadata import version; expected={"torch":"2.11.0+cu128","torchvision":"0.26.0+cu128","tensorflow":"2.21.0"}; actual={name:version(name) for name in expected}; assert actual==expected, (actual,expected); print("Locked framework versions:", actual)'; \
     /app/.venv/bin/python -c 'import torch; assert torch.version.cuda=="12.8", torch.version.cuda'; \
     mkdir -p /weights/.home /weights/.cache/matplotlib; \
     touch /app/.container-runtime; \

@@ -144,7 +144,7 @@ def main_runtime():
         raise RuntimeError(f'Expected only {expected}; create a clean environment with uv sync --extra all.')
     if version('tensorflow') != '2.21.0':
         raise RuntimeError('Expected locked TensorFlow 2.21.0; run uv sync --locked --extra all.')
-    if expected == 'onnxruntime-gpu' and (version('torch'), version('torchvision')) != ('2.7.1+cu128', '0.22.1+cu128'):
+    if expected == 'onnxruntime-gpu' and (version('torch'), version('torchvision')) != ('2.11.0+cu128', '0.26.0+cu128'):
         raise RuntimeError('Expected the locked cu128 PyTorch and TorchVision builds.')
     return Path(sys.executable)
 
@@ -229,7 +229,7 @@ def isolated_runtime(method, upstream, revision, locks, accelerator, diagnostics
         if blackwell:
             original = (upstream/'requirements.txt').read_text().splitlines()
             reqs += [line for line in original if not re.match(r'^\s*(torch|torchvision)\s*[=<>!~]', line, re.I)]
-            reqs += ['torch==2.7.1+cu128', 'torchvision==0.22.1+cu128', 'openslide-bin', 'numcodecs<0.16']
+            reqs += ['torch==2.11.0+cu128', 'torchvision==0.26.0+cu128', 'openslide-bin', 'numcodecs<0.16']
         else:
             reqs += [f'-r {upstream}/requirements.txt','torchvision==0.15.2','openslide-bin','numcodecs<0.16']
     elif alias == 'entropy':
@@ -242,10 +242,10 @@ def isolated_runtime(method, upstream, revision, locks, accelerator, diagnostics
     elif alias == 'nki':
         reqs += [f'-r {upstream}/requirements.txt']
     else:
-        reqs += ['trident @ '+upstream.as_uri(), 'pyvips[binary]', 'torch==2.7.1','torchvision==0.22.1', 'opencv-python']
+        reqs += ['trident @ '+upstream.as_uri(), 'pyvips[binary]', 'torch==2.11.0','torchvision==0.26.0', 'opencv-python']
     # TissueQC requires full OpenCV independently of the main headless environment.
     if blackwell and alias == 'tissueqc':
-        reqs = [x.replace('torch==2.7.1', 'torch==2.7.1+cu128').replace('torchvision==0.22.1', 'torchvision==0.22.1+cu128') for x in reqs]
+        reqs = [x.replace('torch==2.7.1', 'torch==2.11.0+cu128').replace('torchvision==0.22.1', 'torchvision==0.26.0+cu128') for x in reqs]
     uv_prefix = ('uv', '--no-config') if alias == 'tissueqc' or blackwell else ('uv',)
     resolution_policy = 'independent-opencv-v2' if alias == 'tissueqc' else None
     # Reuse the platform-specific transitive dependency lock.
@@ -288,7 +288,7 @@ def isolated_runtime(method, upstream, revision, locks, accelerator, diagnostics
             publish.rename(lockdir)
     run(*uv_prefix,'pip','sync','--python',python,*index_args,lock)
     if blackwell:
-        run(python, '-c', 'import torch, torchvision; assert torch.__version__ == "2.7.1+cu128"; assert torchvision.__version__ == "0.22.1+cu128"; assert torch.version.cuda == "12.8"')
+        run(python, '-c', 'import torch, torchvision; assert torch.__version__ == "2.11.0+cu128"; assert torchvision.__version__ == "0.26.0+cu128"; assert torch.version.cuda == "12.8"')
     if alias=='nki':
         run('uv','pip','install','--python',python,'--no-deps','-e',upstream)
     dependency_check = check_isolated_dependencies(alias, python, accelerator, uv_prefix)
