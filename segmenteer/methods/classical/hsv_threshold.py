@@ -8,6 +8,8 @@ _DEFAULT_UPPER = np.array([180, 255, 255], dtype=np.uint8)
 
 
 class HSVThresholdSegmenter(NumpySegmenter):
+    _algorithm_timing_phase = "algorithm_only"
+    _native_postprocessing_absent = True
     APPLY_TO_GRAYSCALE: bool = False
 
     def __init__(

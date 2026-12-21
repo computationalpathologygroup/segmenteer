@@ -15,7 +15,7 @@ class BigPictureSegmenter(NumpySegmenter):
         confidence_threshold: float = 0.8,
         dilate_mask: bool = True,
         apply_hole_filling: bool = True,
-        select_largest_tissue_objects: bool = False,
+        select_largest_tissue_objects: bool = True,
         device: str | None = None,
         *args,
         **kwargs,

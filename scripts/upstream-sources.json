@@ -1,0 +1,962 @@
+{
+  "entropy-masker-native": {
+    "branch": "master",
+    "files": {
+      "EntropyMaster/entropyMasker.py": {
+        "git_blob": "8f0e1b473606eebc64ce61356f0f7e99e5f5839d",
+        "sha256": "d9fed5b67b209dae196d6e50f989c56942cab8c66216bf710399f92010fee0b3"
+      },
+      "EntropyMaster/requirements.txt": {
+        "git_blob": "119bc3c5b60aa607bb211e219fc174dece749dce",
+        "sha256": "ef233cbf7d6d4974999e956855ae7bc52577f59ee8d92caaa41fa658223931b0"
+      }
+    },
+    "repo": "https://github.com/CirculatoryHealth/EntropyMasker.git"
+  },
+  "fesi-rakhlin-native": {
+    "branch": "master",
+    "files": {
+      "segment_foreground.py": {
+        "git_blob": "2e89ee2126e6ab5b573a4b4de1df8a3aaa2a355c",
+        "sha256": "49df9ed77e40c4516b2892d31f29d4eb9b492fa83734ecd92d8f8ea79d20cddf"
+      }
+    },
+    "repo": "https://github.com/alexander-rakhlin/he_stained_fg_extraction.git"
+  },
+  "grandqc-native": {
+    "branch": "main",
+    "files": {
+      "01_WSI_inference_OPENSLIDE_QC/main.py": {
+        "git_blob": "a305bdcc66cb61415a5269fab4627ba663916cdd",
+        "sha256": "d777cbac21e114f95a03f1b1538a1c94485895ea92b95808adc368e529bb9afa"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_colors.py": {
+        "git_blob": "54ae6b9cc24e5dcfce308560448dd6003d5cefde",
+        "sha256": "536225ab8ff655302f15fc206bff8b6030644baaa65136d81253609bca9df4c8"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_maps.py": {
+        "git_blob": "cb206bd67260097dad531e097a1cd0757787702d",
+        "sha256": "1b0dfdf85e08ab90a7990492a241f522cecf3a861ee59464ead7feedd3ad5990"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_process.py": {
+        "git_blob": "81123a2a71c34ea90eccebc7a2cdc83b3848f78f",
+        "sha256": "f3812e4424c0abac053384f302379e6856fdca81b5a2b054666cfbb70d8c7aa3"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_slide_info.py": {
+        "git_blob": "1b8bd98e60ca10323d9b8a00d2914e1512be28bb",
+        "sha256": "f863f25456cb0225e1b62a243217243d303dae01b80da5dd491131b9cf534b30"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_stain_norm.py": {
+        "git_blob": "d1ab8db1084aa964865bb326d9e8acc8f77c7747",
+        "sha256": "0ca16a9da7905a54c4c79f3509f2a5716f3731c3a759bce44b36f2436e3bf974"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_tis_detect.py": {
+        "git_blob": "b19f64923f91c90fc87a20b0ae95fd8feb2b821c",
+        "sha256": "0a151cdf176d3797ca79df910f16017ec414358872db999f59a30608132d0b21"
+      },
+      "01_WSI_inference_OPENSLIDE_QC/wsi_tis_detect_helper_fx.py": {
+        "git_blob": "4c9c25652c6480517a554d4578daec88c0163493",
+        "sha256": "c58b1679e70a19e5f7b80b59aae7297c3cf212ac169ed62ab3e9c024f738522f"
+      },
+      "02_WSI_inference_OME_TIFF_QC/main.py": {
+        "git_blob": "2df437a40b4c99585decf86d3b6ceb92518ed07d",
+        "sha256": "0114274ede9381957367078731ee740c471128f1ac41a06c7e68ac33c0a45b98"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_colors.py": {
+        "git_blob": "689e9c4d049d91334fba95e59a950f5bbc691ef5",
+        "sha256": "ea8618b72f9405edd0365de2a10c19305e63e2f4958fd956da90051c25d4ebe2"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_maps.py": {
+        "git_blob": "eb20f6b74a4bba9b0c642a399a66dd95d562edfc",
+        "sha256": "20fd8030c0f316ab5d675d4256658765d260f7f494ee4a6aee6d0514f0b98d62"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_process.py": {
+        "git_blob": "c78cea25eb9dce7a24ba3b981896029852845b18",
+        "sha256": "6b2e87901854397ab3b3a4371a582631acf2f6b57917ff7f2c0538c3e9b5a4c4"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_slide_info.py": {
+        "git_blob": "4c1a627ce3ffdefb22f117e7e2dc48909efea098",
+        "sha256": "b5cf8e79840102d29020ce24874a3be45398e2f09198b9c0c7fce6edc4b98122"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_stain_norm.py": {
+        "git_blob": "d1ab8db1084aa964865bb326d9e8acc8f77c7747",
+        "sha256": "0ca16a9da7905a54c4c79f3509f2a5716f3731c3a759bce44b36f2436e3bf974"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_tis_detect.py": {
+        "git_blob": "ce7a9faf9d9fea0b3e6c05d77c262b012a7a7779",
+        "sha256": "15f9e7492f3fc04be861d2637eee3954871672c8dc4fcf9eda7e0713c200860c"
+      },
+      "02_WSI_inference_OME_TIFF_QC/wsi_tis_detect_helper_fx.py": {
+        "git_blob": "4c9c25652c6480517a554d4578daec88c0163493",
+        "sha256": "c58b1679e70a19e5f7b80b59aae7297c3cf212ac169ed62ab3e9c024f738522f"
+      },
+      "requirements.txt": {
+        "git_blob": "f056fd4436701afa95f145b9d5af3cb0f4cdcc98",
+        "sha256": "fcd02c444d7cf17c92a22a8b727cf9f49e37b7e46020abff760c20319fd339c0"
+      }
+    },
+    "repo": "https://github.com/cpath-ukk/grandqc.git"
+  },
+  "nki-all-stains-native": {
+    "branch": "main",
+    "files": {
+      "ahcore/__init__.py": {
+        "git_blob": "dd99f011d22dec05886007302664a4d80fabd5ee",
+        "sha256": "be20092ecad03aa198ef6ce15b09b8bc78dc7188c3e8aa4dc7f95bffb81ee359"
+      },
+      "ahcore/augmentations/adapter_augmentation.py": {
+        "git_blob": "0a229ec89a1a5ad60c36c9f7f48e065e05829954",
+        "sha256": "2481a30feabf169dbe572ef84adb2fb63d42cb273217efa903668fc7d59050fa"
+      },
+      "ahcore/augmentations/interfaces.py": {
+        "git_blob": "29e5e250504cf6ba0472943441bdf20663378c25",
+        "sha256": "2faba395a208b59d14da99493c274e1b09f1a34b8e7bd0925343e134a6281ea4"
+      },
+      "ahcore/augmentations/tile_features.py": {
+        "git_blob": "b6cc2783a289edff8d8bb3f53d9a792857cf7866",
+        "sha256": "a6f6b6ffd8782f759c7a1d3ff9f4d8c4d4a7d1cff89109769f5b2158a5a65b00"
+      },
+      "ahcore/augmentations/tile_mask_pair.py": {
+        "git_blob": "1e58ddedc82e9627d4ff0259518e88572bcad9b0",
+        "sha256": "eb9e655bf840115e75422b43ef652d600a981085432465c536ff07d96599fa4a"
+      },
+      "ahcore/cli/__init__.py": {
+        "git_blob": "b912791c9a724f3c8451cfc8607f6752b6c8c0de",
+        "sha256": "0422cab107df9fe99889202190abdc499d41c76214ef4c09d8ef68396ae640c2"
+      },
+      "ahcore/cli/cli.py": {
+        "git_blob": "8204c4e5965ce98b03fc74dad09a71d2e0193f81",
+        "sha256": "100195789c37595406db4f5dcc7183af8ae15750112c58db79263a8561e0d849"
+      },
+      "ahcore/cli/data.py": {
+        "git_blob": "6ca0e95a39da12a7b465ce8e890aa3092f7f3322",
+        "sha256": "62a33b98011029085ec3fe48cbc8b51a827850b0411d89f24a30be2dd04391cf"
+      },
+      "ahcore/cli/debug.py": {
+        "git_blob": "7f0b5799a88084e396268ce3a7c08220c03186d2",
+        "sha256": "8869f99eb093a3492e41831b2c1546b949a9b438889772f5b36c5d13bd3e0716"
+      },
+      "ahcore/cli/download.py": {
+        "git_blob": "4a983ccb240d6fdbd7fcd7eea7119045b765f3a3",
+        "sha256": "349f56e57d1e3450150130fb886f002b2edeb703bef46b4c5f57a6ab9d331168"
+      },
+      "ahcore/cli/fomo_jits/config.yaml": {
+        "git_blob": "2b1a73cb542c2ece81c441a09abafcfaaa42fb5e",
+        "sha256": "eec3e5263aa60bb5fb00de953d56b790782fd29b0b433412330765fd36cdeb36"
+      },
+      "ahcore/cli/fomo_jits/download_fomo_jits.py": {
+        "git_blob": "927141bbc8a90899f263b819a38cabcea7371de5",
+        "sha256": "bd57a659c555be89ba946d03f81a49d5ed958bc9964dc5142a3186cebdb4c2d5"
+      },
+      "ahcore/data/__init__.py": {
+        "git_blob": "df4d02eb17ed84d81b604414192efaba693e4697",
+        "sha256": "12078b2d9c83e89d42d5d20e92a8105331456c0dd283019273d57b0c14cb1180"
+      },
+      "ahcore/data/adapters/__init__.py": {
+        "git_blob": "eb3201e0d74c0409d9dd23c1863a5a5b5f0b99a1",
+        "sha256": "00a16d6fa1b3105564e34e3ddbe97640f1c96d20769a6a78d4de51ccc1dc30fe"
+      },
+      "ahcore/data/adapters/bulk_rna_seq.py": {
+        "git_blob": "f1eafd66cd229de70cbe56f2b0da741c394e0fd7",
+        "sha256": "416998eb3ac36edb211ac476ba0b2f6fe3db78a8458d571ed4e9b69427f2dfb9"
+      },
+      "ahcore/data/adapters/cached_tile_features.py": {
+        "git_blob": "5a0a39456b9790bc0b6a1d791f309c50c932bc9b",
+        "sha256": "d39c9e6cdd57e9a925907b4a67bc3d4053360ea73a7d694a73dcc63c887fc111"
+      },
+      "ahcore/data/adapters/clinical_features.py": {
+        "git_blob": "90bc7ffc1c416adf1f4416f695a0aff56dcc0247",
+        "sha256": "08e3c03c6a70887696b54834252ebde0cfc6ddbaaae8b9f6b757b58bff08726d"
+      },
+      "ahcore/data/adapters/tile_mask_pair.py": {
+        "git_blob": "c84690351df23bf411fd4c6944813292fa00c5d8",
+        "sha256": "2e270eb02365e42143625829e350916d437629195f225fc9eb88121948cd8e65"
+      },
+      "ahcore/data/collate.py": {
+        "git_blob": "091af8bf3a8e779a71de56790b73ccfc96aca1e3",
+        "sha256": "ca8eb5c1ab54933561c368a0f8fea9fff0f6369e2f626442945bfd046b6a9407"
+      },
+      "ahcore/data/interfaces.py": {
+        "git_blob": "1c858c382833c089be7b39ad1ef07fb970e05281",
+        "sha256": "306d2623671d232c17232237c1795aa836bc185e6b8c0eb3d2d4fd0587e29797"
+      },
+      "ahcore/data/mm_dataset.py": {
+        "git_blob": "068ecfd8a350333e552ab56131e47753decbf5c9",
+        "sha256": "7fa2d99302f918a77eb16df460d9c40f3d4e4394f9e69fe9c712dfb63e275113"
+      },
+      "ahcore/data/slide_view.py": {
+        "git_blob": "9392a2942f78e594f2af744181f39a2b75de14a8",
+        "sha256": "fd27469c5161a2a225a1b803475951217d440fbfac66b6cc0ff147b876d9efdf"
+      },
+      "ahcore/data/stores/__init__.py": {
+        "git_blob": "5e8cdb1e390126b4f3ca933f3f1ffbbc5d3403d6",
+        "sha256": "4b36a638d14450b0d5192bb8d42bd178159e1a6080e81f775dcc4fb197daea0c"
+      },
+      "ahcore/data/stores/base.py": {
+        "git_blob": "db801b1d1606865cf20ca1a8d18d1890a0116c01",
+        "sha256": "ddb02109e2351d2be85e72365086edcb291b0b91961459f80b621f57389957ca"
+      },
+      "ahcore/data/stores/per_file_pt.py": {
+        "git_blob": "e96a1abeb320525e982a049cc38321b20627475d",
+        "sha256": "df7ca6d8dd4ae0358444383551b6c3ea8fae97e5d13f36ac11a0ede61d216f41"
+      },
+      "ahcore/data/tile_dataset.py": {
+        "git_blob": "1c7c9734d6b45c9a607412e4acec31adee1630ff",
+        "sha256": "7cdfa8e6167340f184f0bccb8425350b690d01920d9d8047b85b18c0251ec8b7"
+      },
+      "ahcore/data/tile_view.py": {
+        "git_blob": "09ae04a49ff7122d586e8e15baaffb06c1a19303",
+        "sha256": "135ccaaa70b01f80f51572686546fec31b1983ff3d488b846622463f757c9f2d"
+      },
+      "ahcore/feature_extractors/feature_extractor.py": {
+        "git_blob": "0e84efd42eb99616f9c7c4c80d10eb0d753a28a7",
+        "sha256": "f702cf416e65e82060085584d1e5331e4de98aa9a35afb9f4ff344912feb64e0"
+      },
+      "ahcore/feature_extractors/from_jit.py": {
+        "git_blob": "bcfe00f663c631431dc173c939d5c722dfa5d7ec",
+        "sha256": "3c88c382cd66812f6302398fcddbc84c0ea22c07fd1607a493b703a3e4848446"
+      },
+      "ahcore/feature_extractors/interfaces.py": {
+        "git_blob": "8865455ac38812ee16cb9a80363d902dc2c4038b",
+        "sha256": "2722968d4b10fbaeb31a473852ffec31c630739e887e68fecd1514a13506b19f"
+      },
+      "ahcore/metrics/__init__.py": {
+        "git_blob": "6afa6972a58446c4fe0b90bd8b3cb667458ad502",
+        "sha256": "a5022eecc5df69535807b862d1b083b64926e5c9dd7ba158ed6ac2cb8d00965f"
+      },
+      "ahcore/metrics/metrics.py": {
+        "git_blob": "2d95b096c18de505f0464f6448209789f8e6e611",
+        "sha256": "966d2fb656c422e42347317e4806c4e6765cdba777ccd34eda7db9c0e60a8cdb"
+      },
+      "ahcore/mm_lit_module.py": {
+        "git_blob": "5c7e654f125390551624dcb69ec5528d65d57154",
+        "sha256": "77dfbf1ada6270777daa32776ab11e91c19cffafce93d9ef2c9811d1fee57d7c"
+      },
+      "ahcore/models/__init__.py": {
+        "git_blob": "939552ffdfc524a2010bdff74e235d1b72c5d27d",
+        "sha256": "f4a10974506701ea6b5935153e8bcf6286381a64ea34bc502a6e654a18ac19ab"
+      },
+      "ahcore/models/base_jit_model.py": {
+        "git_blob": "ccf743d9abcc2ed7c01796a6f1e879c2dcdeab0b",
+        "sha256": "bf6f15176be73f4a548a8d09aa96e624592b8fbf5a2878f8870f60417fbc67f3"
+      },
+      "ahcore/models/classifiers/__init__.py": {
+        "git_blob": "3c289ac9ffc7e2e5c2c52b9140a6eec3dd7513da",
+        "sha256": "189a1f94cdb12205dc3724c2121b3bde8569687da3d9bc2cf218ac7e3d9875c3"
+      },
+      "ahcore/models/classifiers/ab_mil.py": {
+        "git_blob": "ca1760732a1171e4f580aaed2ca91142d1842fff",
+        "sha256": "330262f5fbd02e30dabacb95fdb392108e1f12e2cf13212c6b387240b926b641"
+      },
+      "ahcore/models/classifiers/linear.py": {
+        "git_blob": "5653c17a8719a470feab2a8d937da0ee4d0208fc",
+        "sha256": "31b9ab6c8fb5da313a272eb4fade9bc19cb201984d29bfa397613db35555e2fc"
+      },
+      "ahcore/models/classifiers/mlp.py": {
+        "git_blob": "2f63cf505e665d3c0379eedc202d8abea16e09fc",
+        "sha256": "54c50ee2eb61d8dc8fe984834a96402b80018da47d65a1bfc67ce14f84dc3dec"
+      },
+      "ahcore/models/dummy_model.py": {
+        "git_blob": "bd1776bf1bc74aa1aafa4f9d4001a0301e4c1b17",
+        "sha256": "1dc33a4ca3432e257b0047d25948499939afc0d3d7c47384fd6de3ba133be2d3"
+      },
+      "ahcore/models/encoders/__init__.py": {
+        "git_blob": "74a9619e6add9b200e851afcce6242f0039c13ba",
+        "sha256": "e2f695022d899c7e59da8614d6ecee1f6021f67436353046434d069de49ce051"
+      },
+      "ahcore/models/encoders/abmil_encoder.py": {
+        "git_blob": "f41e9ba4dec2ab6685fc703bbe4d287d193d4916",
+        "sha256": "82ad12139d61217933febcb33b206b2075f557fcea1cdc3fae65656671c2d93f"
+      },
+      "ahcore/models/fusion/__init__.py": {
+        "git_blob": "7e9f1597cee22fca816d33097a321f9b41cd81ee",
+        "sha256": "5f5f49a47a3f3a9cc67612969fe1121fd6a9a0ea860f683004cbdd30aa1b6874"
+      },
+      "ahcore/models/fusion/fusion_mil.py": {
+        "git_blob": "06c00d0d7618001fe9801d66e25474074acd7922",
+        "sha256": "360eb663ac3dbd2321dbc558c92d7a95353be20a185bb04c0e1935f779278046"
+      },
+      "ahcore/models/interfaces.py": {
+        "git_blob": "4a54d0a1de76e8eea19be02eb21927e7cef7bf87",
+        "sha256": "4f9a9d728ba493df1099759094d9783fbc87be36635b59ddfbe49e841ee844a8"
+      },
+      "ahcore/models/layers/__init__.py": {
+        "git_blob": "7e0277996b0e8e05f1487f1bd930e998c1187c38",
+        "sha256": "ffa721002e165e1131ddc7d509f0ea6855e112f7b1bf0c83b1c0ae50e831f4fb"
+      },
+      "ahcore/models/layers/attention.py": {
+        "git_blob": "ba434261abeea8852edc64ce5f99ddd1aa5e1203",
+        "sha256": "35576ad91dfaf7b8fcafdd017ffe8e1f9efc2f22bb1ca4758692693a4f997fa1"
+      },
+      "ahcore/models/layers/mlp.py": {
+        "git_blob": "143173533b17a0ca279be90a21c1d2506990c6f6",
+        "sha256": "12e83fc3abc273552bc5c6f37153c76514613538f820822e12791590c4dd4c1d"
+      },
+      "ahcore/models/segmentation/monai_wrapper.py": {
+        "git_blob": "4e9b97be0ccca05209c52f3856c3f0b0eb212102",
+        "sha256": "3f9ccab30085840022404bd3da11b5fa31062d2344fec953005c870b596b5636"
+      },
+      "ahcore/readers.py": {
+        "git_blob": "cb121166b131821f5ab11b3328f17a3c88a094a0",
+        "sha256": "768a6038d2c90057429b781fd66812f7a2e48ff47c99ecd98cd293d8aa194358"
+      },
+      "ahcore/tasks/__init__.py": {
+        "git_blob": "e139de4e56536bd3ef3a2e802bd1817fef8dc873",
+        "sha256": "46141c18bed1c8753f426255428ad851bd5a922f6ebd89e90fa86630b71eb184"
+      },
+      "ahcore/tasks/interfaces.py": {
+        "git_blob": "8dcd889d00b75fc8e798393d843780c62fd2dcaa",
+        "sha256": "88d9fd0f052af45221d34b66763b0658384d3b2c48dd3248ed2cc753f432b2df"
+      },
+      "ahcore/tasks/task.py": {
+        "git_blob": "9d1ba4dfa5680bb28c6f784956ccfca6efb7ab55",
+        "sha256": "9d193130d60166d86f53da26b8e240803143d4b69e9a73a5eb9d060ec4306bb3"
+      },
+      "ahcore/transforms/__init__.py": {
+        "git_blob": "9ba47443585139a843c3fd69e6423f06b5756385",
+        "sha256": "0b00c7983339247ff76ca80fc104119e7bbc8569e54cbde535df1504d053bf2f"
+      },
+      "ahcore/transforms/tile.py": {
+        "git_blob": "d04e9852e507fcec2c745ec37b8a8dec29ffd998",
+        "sha256": "66ebe3b7b48f800fec2fbdf27f6803643754db1b10be80d56524add47dac946a"
+      },
+      "ahcore/utils/__init__.py": {
+        "git_blob": "9ba47443585139a843c3fd69e6423f06b5756385",
+        "sha256": "0b00c7983339247ff76ca80fc104119e7bbc8569e54cbde535df1504d053bf2f"
+      },
+      "ahcore/utils/cache_keys.py": {
+        "git_blob": "ffd75b326c1e3913cd951c7e9565194f8ee7f601",
+        "sha256": "bbc9541ebae2adb07d923be7271d185c4ca5c6f95596363f67c18ed583b13585"
+      },
+      "ahcore/utils/data.py": {
+        "git_blob": "e4f374473652269667364ebceb2c73bc6016baa3",
+        "sha256": "6f214be99a6abe24d237b1b11ab293ec3c41d45b2f1f6c19e73e7fed7321b472"
+      },
+      "ahcore/utils/database_models.py": {
+        "git_blob": "be17219fd9a9404e7f17f489dcf32a6fba11599d",
+        "sha256": "2be4727ec1d22dfeac35084f3c0571e8de70140dab5a019a575d0dce643ca4f3"
+      },
+      "ahcore/utils/debug_utils.py": {
+        "git_blob": "2f295a9381eef793d74cf44f4dbe94c0adcdd028",
+        "sha256": "b3331ba45a50000c6ecc1f89bb6949d6541a5e692ce16d6026acfdd15e0bf51c"
+      },
+      "ahcore/utils/features_manifest.py": {
+        "git_blob": "51ae97ca9ddc7a9b3af4f3c8e36a13212a500fa7",
+        "sha256": "4995bcc3282649539dca3d274466fb7ac7078b9db3a41a46aad02dee0c3e8cc8"
+      },
+      "ahcore/utils/io.py": {
+        "git_blob": "38bbdb6c3624be0f6a5ba9864f3c997eba4a4e66",
+        "sha256": "dd89744b1b6876e8dc3a1ec9fd9615b0398fa7c70d9c3ff4de49b0c43f86c5fc"
+      },
+      "ahcore/utils/manifest.py": {
+        "git_blob": "6feeb57ebcf229d5860da4649d3e63cd56be0705",
+        "sha256": "7839f8e60d6438dc94bdb94c0c3c89dfebe3a13b28cf41c88957d69dcf463dcb"
+      },
+      "ahcore/utils/types.py": {
+        "git_blob": "75cfed4eea19ba6e19a037e06d27d44721436ee6",
+        "sha256": "ca9b98dac5137902ce57b1905150215f286b180c9d467482fb88304bc7cf748a"
+      },
+      "ahcore/writers.py": {
+        "git_blob": "f77f658a955c894a0b1b3a70b304798522dbb5cf",
+        "sha256": "6035d925198ac7989c02f952cd0ddbdace30ca279d1457a99b6a7b9454d4b3b1"
+      },
+      "aifocore/__init__.py": {
+        "git_blob": "db9ce3501bac5bbae24aed579518a1c8a9d334ba",
+        "sha256": "c6991f8648233123c89fd7d4e636bc927824c25dff24b8a11750f7e688674cb9"
+      },
+      "aifocore/config.py": {
+        "git_blob": "befcba6f21fd349cd55aec72dcc382a9d4dabd2c",
+        "sha256": "379b7aad5e61fa16f1950bc02f26ff7d8083975cdf3122474ab7197056fb8df6"
+      },
+      "aifocore/model_loader.py": {
+        "git_blob": "f7492b7af72d124aa9875c668018bc69ece1ec57",
+        "sha256": "3fed1e2db98c86e988b71e461c3d031a88571d495b7c5ccb6dccc2a603046d5f"
+      },
+      "aifocore/segmentation.py": {
+        "git_blob": "52a6d1e7b2c2548b24d6825c825e3a64f7741326",
+        "sha256": "d702ef8916a0aa6b799a8e4398b58408afb7ecb8ce369050da23d878de817dba"
+      },
+      "bin/aggregate_predictions.py": {
+        "git_blob": "2ff79172b60f3b28501235a92913c6fe9da0e833",
+        "sha256": "c83333bdea51479bbeacc6d372244e58ab695918ef2fbbd9a318e50736d1595d"
+      },
+      "bin/extract_features.py": {
+        "git_blob": "3c9f7a12182caf09328332149c294c8dec026afb",
+        "sha256": "ba8f429da7e26317fb94db7bc83dabb62d8ef036abc983759bf7bcbaf56e893b"
+      },
+      "bin/inspect_features.py": {
+        "git_blob": "879c0c185b2ebeefcf02035ef753657acb0d5679",
+        "sha256": "72d472b3137bb6a229809e2c27e39e4221750d0a71d9097bf4c09215c36a1f3d"
+      },
+      "bin/wsi_classification.py": {
+        "git_blob": "4e1c1b422ef22ddb1023c9c687d07f46ffca8781",
+        "sha256": "84027757cb8e4546d93ad9bd9d2398c311ed79a9fee3a11368d7465683e42209"
+      },
+      "config/aggregate_predictions.yaml": {
+        "git_blob": "e2aca84332b982444e8356b1e8431b689f6de3fc",
+        "sha256": "9efb46394ab40086b93d03abcbd0e4e839eb096070a49c6c1ee6882e8fb4dc03"
+      },
+      "config/augmentations/tile_features/default.yaml": {
+        "git_blob": "6afebc673f5ecdcc0f27d6d6b64d3facc00731de",
+        "sha256": "27bf6375ded664e425f95ce9d432cd07e69d47ffa236b277d8f41afe9624cd2e"
+      },
+      "config/callbacks/default.yaml": {
+        "git_blob": "e2e0a2738ea81f0ac8f40260bd1160bc51a79622",
+        "sha256": "f44484bd383130a7cd829f359a5ad19be527b866a3a5f2f0204d32ab1ab603c6"
+      },
+      "config/callbacks/learningrate_monitor.yaml": {
+        "git_blob": "0b73eb98ecb6e513776bb65d1d1fcfa5bb80be47",
+        "sha256": "bfb3fa4e3e757cb4ae83ab02d8af7972bfbdcf437638d3c0d941203cd6a82cd1"
+      },
+      "config/callbacks/model_checkpoint.yaml": {
+        "git_blob": "58c6459c09f0d72c97154008506162cbce16caf1",
+        "sha256": "42744888f5725d64ec903e035f0a0be24e1dac6d3a5da2a51d18511feb304f47"
+      },
+      "config/callbacks/probability_plot.yaml": {
+        "git_blob": "f5cde4153893d77c34e88af2fe6af64924c3a0a2",
+        "sha256": "4a7e5472f95242b81acbc7d0a6d7abd454e1f052b52e430fc7cb5056d24099f6"
+      },
+      "config/callbacks/rich_progress_bar.yaml": {
+        "git_blob": "4324baf8d6cae3d2f7909f186455e530e0b0b1e2",
+        "sha256": "2eb792443a0f4b8805f40efbf772ff34c57d38422023cdb5fba3134e7619f919"
+      },
+      "config/callbacks/tile_attention.yaml": {
+        "git_blob": "78265ecca51c9c1dfc41092b02c6de5d0a871218",
+        "sha256": "ba6dcd6a62e535d69422b040e0f70108045fe2d01dcec64081ddd2d3e0ce784f"
+      },
+      "config/callbacks/wsi_mil.yaml": {
+        "git_blob": "3bde4d96494069bbb5ab48bff76ce7a416cbc5ed",
+        "sha256": "081a7ce1e02a27b87f7bb8e6eb291b2242c1d469beac744f16626e1d82ee7cf2"
+      },
+      "config/data_description/precision.yaml": {
+        "git_blob": "4cfe119e3055862b3789238dd5d79efe35100c1a",
+        "sha256": "f1f0eb35dfbf3f2127b483d7061f34e982390b5c528a0a2ca8d1dc187ef3d93c"
+      },
+      "config/data_description/sloane.yaml": {
+        "git_blob": "a2ef3975cef45b6129bed02f22609b8840bb70fc",
+        "sha256": "00f7cb145e26f0a85289eeabe98c0006fb66aad198db3de255a858580ed8abbc"
+      },
+      "config/extract_features.yaml": {
+        "git_blob": "0c9ff379bfffef6e0e28298db0016d1b7e212afe",
+        "sha256": "c1a3fe7475d5843d069f837710aac4198e1cabef739cf575e9c3c1508ad82147"
+      },
+      "config/feature_extractor/phikon_tile.yaml": {
+        "git_blob": "f7c16e1e837e93ce98c60c920a2118dbc13c7349",
+        "sha256": "84e2a7d274bce9920c1a8f3c69162abf06a75e41e50482c6f791a15dc9cc89e3"
+      },
+      "config/feature_extractor/uni2_tile.yaml": {
+        "git_blob": "06728deeb537bf23d29e56c37a0bc7dcf3084a85",
+        "sha256": "950e576934bdfc53973c229ea3457d157097e32dbc12daa85b1e6454e55e1668"
+      },
+      "config/hydra/default.yaml": {
+        "git_blob": "eee6387530e6ee21ea2ed1b09e51805377ca27f2",
+        "sha256": "9f0fdbff814a6f9950123b9faebc044a472eef8f8554b58cbaaf27eedb81fa09"
+      },
+      "config/inspect_features.yaml": {
+        "git_blob": "002a828e4bb71a0f2d557b69aa3130dd1ea4f0c0",
+        "sha256": "5d0716a51191ba74c688abdf3906bd1f7170a2599b0adf4142da5ebf9e66b8b5"
+      },
+      "config/lit_module/endpoint_classifier/ab_mil.yaml": {
+        "git_blob": "42ad903c9ebb67e959cd23eed7099d4eec585064",
+        "sha256": "352f5275366fc7414e3777608a6b5b33cfef0fbe0453d2da998f505ca0e24c41"
+      },
+      "config/logger/mlflow.yaml": {
+        "git_blob": "8d423be327e5780d2d516c2e0822e912cec4dde7",
+        "sha256": "137d7c8c2f8cc57a33af99f9899b132f2e4e77d80a9c6ee5ea7c7ab29e93558a"
+      },
+      "config/paths/default.yaml": {
+        "git_blob": "e57e285a2c31feb389fe7ba288b119f2e584843c",
+        "sha256": "285896b87bb88484e2c4750a9853575bdf695e1b1c4e5b4bd5e6f29356f75616"
+      },
+      "config/wsi_classification.yaml": {
+        "git_blob": "2ac6b7427ddffdebbe63a76d886cdcd4cefbb747",
+        "sha256": "157eac7e2d2bfcf7e68bca28f49b2b89f0e1c24d65ec305b6ee41eb53154b56d"
+      },
+      "dcis_biomarkers/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "dcis_biomarkers/callbacks/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "dcis_biomarkers/callbacks/probability_plot.py": {
+        "git_blob": "c3606987230a3d01ad89df619f54e3431856d529",
+        "sha256": "154e32cc586f2999439f33b502b7e30e21e196aa1dfe85c39549ee918ce75030"
+      },
+      "dcis_biomarkers/callbacks/tile_attention.py": {
+        "git_blob": "6a967b78d8393829286bf1a9cdc62018dab17e51",
+        "sha256": "8dec7c62d28e03503abd3cffa4222295cce820a291ca19ce5540f819610408c1"
+      },
+      "dcis_biomarkers/lit_module.py": {
+        "git_blob": "eb6e3e4f71ea1cc521de2773974dba2af101ab45",
+        "sha256": "5c342052ffb7f12fb449645e7f70dfd7f2665191c7021a006829d83842818e27"
+      },
+      "dcis_biomarkers/tasks/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "dcis_biomarkers/tasks/dcis_biomarker_classification.py": {
+        "git_blob": "c5edd35c17c9e9c5f37399365c66eaed6fc52c5d",
+        "sha256": "12257a69f77de38a432b33e1ba85269b239be8c16e564145f784ce1aeff084d2"
+      },
+      "dcis_biomarkers/training/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "dcis_biomarkers/training/persistence.py": {
+        "git_blob": "45df04e367ead5d4237c622b3acfebf35cb8403b",
+        "sha256": "43e80ec30391167b7afb2f3270e4301200109a40ddc85a56afad4a9ab68449ca"
+      },
+      "dcis_biomarkers/training/predictions.py": {
+        "git_blob": "27c12e97b4cd573218f027bd81b697d64c440e2f",
+        "sha256": "92ca224b76d51b745fbfc868efe4c16136206a639a0b70058bc7ced3a4ca9510"
+      },
+      "pyproject.toml": {
+        "git_blob": "c6bb610f268b916a294e605cabb022b590c8fbfd",
+        "sha256": "d026fbde566ca6db4e0ad2a38e64f0b67b64434b8eb84f26c4cf7d8967868370"
+      },
+      "requirements.txt": {
+        "git_blob": "15fc20f6f88876cb66c4f036582980c23bcfb136",
+        "sha256": "3e8676ddf4b364178083bca280d9ec3e65194edc16cffcb5a481ca258390bd15"
+      },
+      "scripts/download_segmentation_assets.py": {
+        "git_blob": "1c432348e97f2f761486c3e5c5077bd5f6e3b823",
+        "sha256": "f7186603121cf2b2f23dea200a3d259e86eb8d0747fd8c463610c2d0330021ca"
+      },
+      "scripts/generate_tissue_masks.py": {
+        "git_blob": "83c1b9bdc56d0700238e8aee5f27464beedc2739",
+        "sha256": "cd1f3b19d0b0fff9696d915863f55d42c8fdd370f4b92a20b5a6bf66c678b510"
+      },
+      "scripts/precision_db.py": {
+        "git_blob": "a996361c1b9e6bfe9bb83d5da9e2304bf6b8ed8c",
+        "sha256": "c4b777f6bbcb0aff77155d7136ca0ec659397cad11ad8b16b251ebf1181d217f"
+      },
+      "scripts/sloane_db.py": {
+        "git_blob": "4eaa8907174e16202a4a0f40fac4317150994cd7",
+        "sha256": "0457a6fae2a02baeaf1441b2a509d672a81835db0c890447a0cf0b1bdfa68f71"
+      }
+    },
+    "repo": "https://github.com/NKI-AI/dcis-biomarkers.git"
+  },
+  "pathprofiler-native": {
+    "branch": "master",
+    "files": {
+      "common/datasets.py": {
+        "git_blob": "3910d1c3ee44d2f7b9ee6838ecd46330fd6c5921",
+        "sha256": "c58b9c5e077d7012fbe1fd5a96bc2f0cfd6c49e54489ac3d7cb6fb569de0c27a"
+      },
+      "common/models.py": {
+        "git_blob": "b6e9965f267222a0608b9520c1f321c073008e01",
+        "sha256": "af48feb141a01b72d22377e67d2ca048518f01b5d4aa101090a5ab5f4f3ac903"
+      },
+      "common/tile_processing_parallel.py": {
+        "git_blob": "82d5e8bd26b9fc3e31a6348ca69576a4ddf94c92",
+        "sha256": "dea64aab3d16c1fea892e7d9c6c78c890fcd3ecbbad280cbefef36168e2bd344"
+      },
+      "common/wsi_reader.py": {
+        "git_blob": "ddd5db5eb8e8167a39c7b03bac1b6b56623ebd32",
+        "sha256": "daf6c5d26e901dc6ff2529354d04590202fbdd0d2d89584283bb3bd17abf8882"
+      },
+      "quality-assessment/predict_slide_scores.py": {
+        "git_blob": "ac36e6d70e29b94b4019553c22aaf10369795c37",
+        "sha256": "8b806d63c2d701ca58a19d36058abd4a815d341884a0aeaf0eba599e21835992"
+      },
+      "quality-assessment/run.py": {
+        "git_blob": "cc0e3f3e3a4b5785b80a0521e2e22c96123d99f6",
+        "sha256": "b93d015684062f7cb11019440571334059ea0a6f70875351f7b5dec5689fd40d"
+      },
+      "quality-assessment/trainer/train.py": {
+        "git_blob": "49548804f6779d50e58ba22676c8c0c1c2c010e4",
+        "sha256": "6955a90401b71661000a86620cd02f2374a6e0dae9f59a10ed2f1ac0875d9551"
+      },
+      "tile-extract/tiling.py": {
+        "git_blob": "4cf0ba87436f55d8358b74e966247d78196bd57d",
+        "sha256": "5790718837485750e659080b55d930f0d0a3dec533ff097a443774ee89a34144"
+      },
+      "tissue-segmentation/datasets.py": {
+        "git_blob": "359403f16a78a25a529a89adb0a97ebb33e8c78b",
+        "sha256": "0eed55f335aefb23fa4ece12da3a4e7b23d1b51c3ab79387f0c75ce4791e579a"
+      },
+      "tissue-segmentation/lovasz_losses.py": {
+        "git_blob": "4db591c19a2ab51ede600d58eb4d23dc8f7bcbb9",
+        "sha256": "c5cd38a93b88c90edc7d8cfac99991e8215d4c3ab630335c5eaf2af6fd154548"
+      },
+      "tissue-segmentation/run.py": {
+        "git_blob": "6c12c06d53186195d56dae241cc61ccde7fc2997",
+        "sha256": "3789363108ce97962317a924979b02381e926ac47413cbc7f2b070b41bcce9f5"
+      },
+      "tissue-segmentation/trainer.py": {
+        "git_blob": "bf2c0fe1b0beda91fa38f02435b70ff7dec0d0b1",
+        "sha256": "0d3ef36f1dc8223229bac2c066c58cad02e4edf8a1e3ba442d9ba1c9c41a3aec"
+      },
+      "tissue-segmentation/unet.py": {
+        "git_blob": "b7b79ef20910fcd4d80be6b407fb3ee3905dde27",
+        "sha256": "2eaf9b7486330e5cade5162e6cd258358cc0b87b9fc31a54d103f9620f65dfae"
+      }
+    },
+    "repo": "https://github.com/MaryamHaghighat/PathProfiler.git"
+  },
+  "tissueqc-native": {
+    "branch": "main",
+    "files": {
+      "docs/cli_helpers/cli_generate.py": {
+        "git_blob": "11b110c0d0e5c5cb0a74da497cbe9a58ae6d2af1",
+        "sha256": "e78da4a5ee8468dcf942ab6ed1f3d3c18c3c104a49bf835214eb9b1605de9186"
+      },
+      "docs/conf.py": {
+        "git_blob": "43d221c6ab11b74049c053734f3fcca131a8f6ca",
+        "sha256": "f99ada6d94cc0b628440b29dbc9c73f3cdc0702891496738b370d7dd381dbe6f"
+      },
+      "docs/requirements.txt": {
+        "git_blob": "aa523b70ca40f5a7a45a43a176926af20817cd09",
+        "sha256": "3031d1fe474f22b57260519dc96581a01c1a2a52b08956bdaa0e8f7b4bd6028b"
+      },
+      "pyproject.toml": {
+        "git_blob": "21d8bd5ca7b2ed0ab58f6e1697cfad4fda057457",
+        "sha256": "e1f24358ce92ed77cfe66bedfbbf3b35afe2bf1e19948ac08f4c771077c5e937"
+      },
+      "run_batch_of_slides.py": {
+        "git_blob": "c889e4ccd045f0a396999a0d1aea37524a2b39e0",
+        "sha256": "8e36d5d45bb60227b51c369b2c9b14c9dbac856598a5638c09a1f2648bc967a6"
+      },
+      "run_single_slide.py": {
+        "git_blob": "fb9005aecea84ed9c22a3ddce7e9e76a8a5aafdb",
+        "sha256": "8eee587cc0d50892134e76cba9b792b1fd92c89d87fa81130cd2de89a5590aea"
+      },
+      "tests/_test_gating.py": {
+        "git_blob": "8e012c1acc3be9d2e21dbc7b01b27f5e3323fc62",
+        "sha256": "18d54fd5be790f2a170aa9071973e4f3e1ad8e8281f67eabd47295aaba092478"
+      },
+      "tests/benchmarks/__init__.py": {
+        "git_blob": "807079b176bbca6b2903fb9d79ec0b3ce5f74d37",
+        "sha256": "9653b453bd44694354a89cbb54c9e4b87b6d8b6efff86584cbb65766c2c759ae"
+      },
+      "tests/benchmarks/test_patch_scan_order_benchmark.py": {
+        "git_blob": "c1b65187e0759cb5cbc1f3c6caacd54e07d47a9d",
+        "sha256": "ba73801e175a2324b8c0a87184832c976be5f4209b1a4ef5b10abfe9461b50bc"
+      },
+      "tests/conftest.py": {
+        "git_blob": "c6d844458cb9c4621f08ae584433272a1fc13e1e",
+        "sha256": "56f7e63759e61d8759b6d45f4496c7b3a4215d2ed1f4614f9540c71a490911f0"
+      },
+      "tests/test_converter.py": {
+        "git_blob": "9f556c7d9861ea31d24e9ddc0a3f53dd3f908c46",
+        "sha256": "25da10b427e3a9aab0258d440292ef015226dfa836da3d8ad3a448689ae0a886"
+      },
+      "tests/test_czi_huggingface_feature_extraction.py": {
+        "git_blob": "3be0161d306b82096c1008a0d833627a0aa68e07",
+        "sha256": "7994f387ae7becbe00edbb2642c075a329ad7e24045281b1bfdc43c487dbcaf2"
+      },
+      "tests/test_czi_reader.py": {
+        "git_blob": "a6580ee39ac233d34d5e65d9d630247e383d613f",
+        "sha256": "716c9aa17d0569fb25fa20c2dc7849d0507dea3cff2078f46de54d82a37839f8"
+      },
+      "tests/test_dump_patches.py": {
+        "git_blob": "952c85357836aaa3d5cb10967bbd0fe697677146",
+        "sha256": "03078b99b1b95232acd9e576dbcd80994283af511252d0eba975787f4d614feb"
+      },
+      "tests/test_empty_coords_pipeline.py": {
+        "git_blob": "0bf5da163693146c747c79346fdd6212867af48b",
+        "sha256": "5b6238badfa8b5de8c6e8ac1348e1f60dd9347684e3530cf06092c38f73007ed"
+      },
+      "tests/test_isyntax_reader.py": {
+        "git_blob": "32c603d13aff990bec08f3b89580fa2a5d1ae302",
+        "sha256": "335cdf81475b2b75e2f32fc9c9f85aa836899138ab8faa1fb0908536af1d926b"
+      },
+      "tests/test_legacy_coords_features.py": {
+        "git_blob": "8b60a8dcd18ada8ff51305f9d12c95a13abe947c",
+        "sha256": "ee1142a476a32d41f3fcaa3da99aed58bee46bc39643b75a961be83bcb6a522b"
+      },
+      "tests/test_multi_gpu_equivalence_patch_encoders.py": {
+        "git_blob": "17731d3732ef0ae903e53eb46b3aa0e968e52655",
+        "sha256": "ef60ea9b058bdc9ff3876bb969181d35d387acb9038337e0111b8baf9303f563"
+      },
+      "tests/test_openslidewsi.py": {
+        "git_blob": "b6a8121bbaf0cbd6cb3002b2e82e84ee4e84177f",
+        "sha256": "8e2bc76eca00d5c126c77a4c787ed53acbcf1cd8e0e1820c4f266186d163e8e2"
+      },
+      "tests/test_otsu_segmenter.py": {
+        "git_blob": "1c8034794fc63070413aaa2c981a91806a45315c",
+        "sha256": "0f3c6c30263211c8eaa2031978de1a471caf371b7505edc9ac47bfcefbb53b03"
+      },
+      "tests/test_patch_encoder_normalize.py": {
+        "git_blob": "212cb307322811d55199219d10e4e5e7618cf80a",
+        "sha256": "f6c7d56cd4d1a2a531ca12f2da47e25d8cd312fc8a0d19dc0cee9d366ca5ed9c"
+      },
+      "tests/test_patch_encoder_resize.py": {
+        "git_blob": "64b53db81a3235fe87336754a254e969078cd177",
+        "sha256": "3fb02a53856a5af5417d8dac3f1f8048eaecb8c87f4d24029ebc5d40ca9856cd"
+      },
+      "tests/test_patch_encoders.py": {
+        "git_blob": "aca070162b3018de76aba6aa8db40ce0f40924ed",
+        "sha256": "77806f7195754041ce6aab8f536c4b3e15c6f9fca4992835d00317495b1141b2"
+      },
+      "tests/test_patcher.py": {
+        "git_blob": "af898bf9b042d83e3f0fdb1479340a52bc775177",
+        "sha256": "b5080ce9711c68707e25ba45baa6ef379f63018a83abcfe156e47087652856a2"
+      },
+      "tests/test_patcher_scan_order.py": {
+        "git_blob": "cf0acd7481755a024e37b036f71ee0b23d757c52",
+        "sha256": "5651112f83e42d7f9ca4d80d5a8f8dd565bd950f6022748d2165f603b00fc053"
+      },
+      "tests/test_processor.py": {
+        "git_blob": "409a72ebae1cde2dc6db6f52a680ca65c1691f90",
+        "sha256": "d0e6c25a77638019750b4f7c30bff22e85b131c6675d0ea2a14bc55d0ee4eb2f"
+      },
+      "tests/test_processor_czi_discovery.py": {
+        "git_blob": "ec9c822aeeeddf4c0f6d89c6d7fb70f1d53db371",
+        "sha256": "4f0dac5cf9c2f595108aeafb507f702e8a9480f6808827733da866eb6032d408"
+      },
+      "tests/test_processor_lifecycle.py": {
+        "git_blob": "b7cef545e3db7329ef1fc1a60e55c18be726e580",
+        "sha256": "db3c0cbaaaa451bd77d9a51e488bfc79112c160f60b184e9d6998d4ee75d5a6d"
+      },
+      "tests/test_processor_selected_wsi_paths.py": {
+        "git_blob": "14db5ecc2f302b01c7ebb5c3318fb22679ad4a23",
+        "sha256": "1535db9c83e4b1622233aadd8e3605812718012c60d841ac5c4567250971fa35"
+      },
+      "tests/test_real_multi_gpu_equivalence.py": {
+        "git_blob": "02166eb94a586c892eb7fb164540f1f0b4958d5e",
+        "sha256": "2104cc9b6671f799154498316677c49482fdeafd611e86f32f4c9e641ce6324f"
+      },
+      "tests/test_resnet50_local_checkpoint.py": {
+        "git_blob": "2de236bc866cf026cfc46d439f4ca46a3a8bc004",
+        "sha256": "0308e988d68a34bc738b98856a2b958d17437d7ffced8de0f0412e6e01c356de"
+      },
+      "tests/test_run_batch_of_slides.py": {
+        "git_blob": "c5f58c2a50f0beafac418d024451de01dc614400",
+        "sha256": "df313fc5fe913c20d0232e395f3250200eecbd8062358865256a4f85ae08eab1"
+      },
+      "tests/test_run_batch_of_slides_integration_outputs.py": {
+        "git_blob": "f232cc47db1a6d9cbb225f97e990f227867d5ed1",
+        "sha256": "fb741cba66de38bfd3b04ebb63ef814b0c9f067a58116292179272b9a38511b9"
+      },
+      "tests/test_run_single_slide.py": {
+        "git_blob": "c8ee25cd613573e54ca0608958986dcd454bb4f5",
+        "sha256": "fb6566c64abc35cf9925be6340c387126c06b146efdb0bf326e0fca85d766b6d"
+      },
+      "tests/test_segmentation_models.py": {
+        "git_blob": "15640607057cdf7b14154b1d21c8a0f8158b1c60",
+        "sha256": "8f99cc2904752024fbb2e4b4888b5877ece18fa81a5c6890a6f1136c68f7d2e4"
+      },
+      "tests/test_slide_encoders.py": {
+        "git_blob": "5423134996b3ac6243cf3fa7adb073c852cf8cd0",
+        "sha256": "e7b0b82221670284be0a822a7886dd4caaf6b516bf073c8888cc082264e72cb6"
+      },
+      "tests/test_summary_md.py": {
+        "git_blob": "8e6a7bf298d0f632219459683287320493f48fe6",
+        "sha256": "6181e205d6d71da6119f64b5dbdf403c680bd54ba65548ef947e36c3c304860c"
+      },
+      "tests/test_tissueqc.py": {
+        "git_blob": "226f0d12702942852b9ff0e00b1b71f24c85d87a",
+        "sha256": "bf80a564f53649b5c364fe59889504956b53da2402d9c89c012f3e1e43239847"
+      },
+      "tests/test_wsi_core_behaviors.py": {
+        "git_blob": "0ce1f060b48c74052699857286aa99f589ed1c2f",
+        "sha256": "abae0b97663d6d07944825ef9b792c191b0ac03c87efe256efe50f7d62a753cc"
+      },
+      "tests/test_wsi_spawn_workers.py": {
+        "git_blob": "e4860c7394f1cb45f01d5d6425df571d41e69793",
+        "sha256": "75db47c0eb78398af92dff3c354a7762b1931f0367a55a85ae32cd247c0a0477"
+      },
+      "tests/test_wsi_states_v2.py": {
+        "git_blob": "6b97f46cb2032ca116df0743d9bb87a9672575db",
+        "sha256": "760b28a2aeab9f870907c361bdbd9ec77bbc6031626bbbc19c39781f87205668"
+      },
+      "trident/Concurrency.py": {
+        "git_blob": "d8a2e68179cd4370c43da10979c31e3de4c14622",
+        "sha256": "ca39801cee7fa6d2ed556f46a74683ff4aca151ace39c7ec65d8e10d91af211d"
+      },
+      "trident/Converter.py": {
+        "git_blob": "30280a7f20108aa76477f9c87b90dfb47d477605",
+        "sha256": "ef28f7598e40f6aa95f49e1f42c92536b70e74f368d25ffc2bd715134877d16d"
+      },
+      "trident/IO.py": {
+        "git_blob": "2f96bbee3785d22e3f775e3469aba22281d53e3c",
+        "sha256": "bd98e60bb89c73bd9566823b328fa273abd13452a3516b3881169e090ac6200f"
+      },
+      "trident/Maintenance.py": {
+        "git_blob": "7e4c549126ceb1517829390e914b9338ac95cdd6",
+        "sha256": "468b9ffa46f7de10b60565432b772de9a52402985470a50fef0d6ce2d08dddf4"
+      },
+      "trident/Processor.py": {
+        "git_blob": "51129b1d6f2db0e62a34feffbba310b4b8cee13d",
+        "sha256": "f42643c2cb8654f6bc4260cb145d53d2140f5a0a7a8afe4e588eab187b37fb80"
+      },
+      "trident/State.py": {
+        "git_blob": "aa24d27fdca61fc343efef404e50c56d426cd7d0",
+        "sha256": "adb81da8344528d3334d90fd04ca0b7b2933d24a70b5d85817d324d2ab77d5ca"
+      },
+      "trident/Summary.py": {
+        "git_blob": "a6c8fcfa1b65db261167d80302a70d10ec061e4c",
+        "sha256": "7a1be67c937167e622d3363106e760ca24f225302e0b1be6b50387f9b1b0ed58"
+      },
+      "trident/Visualization.py": {
+        "git_blob": "1777f1a3e7cad1575bd21e2d9b8c6e2aa174eb87",
+        "sha256": "3827006b91c6d0491a775706427b3ef34d1942ba69b4db90bc6e8dbb59f194f9"
+      },
+      "trident/__init__.py": {
+        "git_blob": "223ab058ccddb17b359fefe2034e04a3ddb5ddb7",
+        "sha256": "d57a1b72cfc5ae00d39de1954e43cb854dd6759a1610ad4ebe53e8850a5180c8"
+      },
+      "trident/cli.py": {
+        "git_blob": "e8021bf2e921dbec75e0c217e53a85ef1d5f9000",
+        "sha256": "78c36a03aef86bc1d95b6c1a1fbeab70bf5b5aea4c02624d0250a4922fb25744"
+      },
+      "trident/cli_doctor.py": {
+        "git_blob": "e0768fb5382555594916d9ecbf042692d61c0216",
+        "sha256": "69e3cb8e943a62479c16675a891af671bebe0f73d67da0c5d3caf33627c501b5"
+      },
+      "trident/patch_encoder_models/__init__.py": {
+        "git_blob": "1ff44f4250c34401d5a625c18cba315de5469d9c",
+        "sha256": "49f23baa282edb9ccfee4b0e80394ed59c366cc4ab9a4d8429b150d51ca2f137"
+      },
+      "trident/patch_encoder_models/load.py": {
+        "git_blob": "1e66e6a58364e4e86b8e6fbd170cbdf5ddb5ebcb",
+        "sha256": "c8555e5ac1690299b8838fe6cdaeca6c4b9ac98c1ee8e7497de44357fb329044"
+      },
+      "trident/patch_encoder_models/local_ckpts.json": {
+        "git_blob": "48ea4e465287ce5dba307fd4822d3e44b890c623",
+        "sha256": "ffd250ff4330c934cd7a8b5faa001044a8a64f60e496cbff4c2b1e509279c5c4"
+      },
+      "trident/patch_encoder_models/model_zoo/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "trident/patch_encoder_models/model_zoo/conchv1_5/__init__.py": {
+        "git_blob": "8b137891791fe96927ad78e64b0aad7bded08bdc",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      "trident/patch_encoder_models/model_zoo/conchv1_5/conchv1_5.py": {
+        "git_blob": "b9e8f1e29995a3fdbabce5181d942d405a6fc59e",
+        "sha256": "011827d12305fd0edc5bda8631b6b5c4a016374e0bbd8cee15f161b8adc41069"
+      },
+      "trident/patch_encoder_models/model_zoo/ctranspath/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "trident/patch_encoder_models/model_zoo/ctranspath/ctran.py": {
+        "git_blob": "557eca7b172f11574e1836d2c240e48d75ad06d7",
+        "sha256": "de47d629eb3ec1cc5e863cedbb1b95ad724eebf64f72cbbb9f452a22520e0913"
+      },
+      "trident/patch_encoder_models/model_zoo/genbio_pathfm/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "trident/patch_encoder_models/model_zoo/genbio_pathfm/genbio_pathfm.py": {
+        "git_blob": "ce44872e4fcc13cda6a11272a0b043421e82af57",
+        "sha256": "8899f1de0fe7090ecef02f39d99c79c9e1855a999c227f358730b625b161b62a"
+      },
+      "trident/patch_encoder_models/utils/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "trident/patch_encoder_models/utils/constants.py": {
+        "git_blob": "f0b878de9462cd484eaff3b02e1ada9f9d701629",
+        "sha256": "61e2529d8f1a25931d7c34087ff78f06fda1efe5bc0714e950b97b769e3482ae"
+      },
+      "trident/patch_encoder_models/utils/transform_utils.py": {
+        "git_blob": "415a886fa8dfc91621c6db5cdb16e60e66c058d8",
+        "sha256": "b3cc0c6efc31fdb7c1478ebf525a4287daf6f5d192bf0f843123cc69e9257e01"
+      },
+      "trident/segmentation_models/__init__.py": {
+        "git_blob": "57cd127431c23093e68407284b28bb1164193bb3",
+        "sha256": "3540fe1448d7a22ea307f16a73bc783407e5b517d5e3c9b727bc4d666518faf2"
+      },
+      "trident/segmentation_models/load.py": {
+        "git_blob": "559d1ef9e1511e02a2ecd6e11d4a2b7ca5c84124",
+        "sha256": "852c674219fef94d53f608caaa1bf628bfdc9df2f2bfd436b0c26453d43447aa"
+      },
+      "trident/segmentation_models/local_ckpts.json": {
+        "git_blob": "4f75f3eafa7b80cc3a8f2b22413022f997f81432",
+        "sha256": "f05e1c6bea72052a31b97d814c7fe3c897e06929d1d1782b4f428d23464df802"
+      },
+      "trident/segmentation_models/model_zoo/__init__.py": {
+        "git_blob": "a202a0ee1630bd231bea4270e8013d2156e9aa25",
+        "sha256": "e1a4212fa69bdd32c2cd7be6f845d2fc5363300869d3db31d5783f7381071853"
+      },
+      "trident/segmentation_models/model_zoo/otsu.py": {
+        "git_blob": "fdd6b2af4dbf891eb48c0b59bee6ca56f8e31f4f",
+        "sha256": "845702065eb48131a57142c1dfe3ff4c90855e13aee60e16ef77544c54d2e69b"
+      },
+      "trident/segmentation_models/model_zoo/tissueqc.py": {
+        "git_blob": "b48693999e9a78b37fa67c8ddc40649ad9258536",
+        "sha256": "869efff59aa35d0937676ba856939ef8fd2d0894d3ca6cbfa4f529317bc987e1"
+      },
+      "trident/slide_encoder_models/__init__.py": {
+        "git_blob": "e16cb6917f20b82a2b864a5104afedf728b643d2",
+        "sha256": "5b083e04329d2f5ce602464041d2c06fc63ba15ef8a1af0ec2fb5fd3c98e1b31"
+      },
+      "trident/slide_encoder_models/load.py": {
+        "git_blob": "35ad8a0f9782a6fba386109da131c0ab7913dcd8",
+        "sha256": "9ebb3d140c3e4d254fd6f03c0810c2266bb8615e6df31ad2bcba8b5e435ccff3"
+      },
+      "trident/slide_encoder_models/local_ckpts.json": {
+        "git_blob": "a53f28c04387856d3be81857ca914b48c63e7ad6",
+        "sha256": "ecb71d0d4e4b70e975b570e57eeaacaef2ca6f82dda89c6488458aac373fc91e"
+      },
+      "trident/slide_encoder_models/model_zoo/__init__.py": {
+        "git_blob": "8b137891791fe96927ad78e64b0aad7bded08bdc",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      "trident/slide_encoder_models/model_zoo/reusable_blocks/ABMIL.py": {
+        "git_blob": "e2bbfc76815f577d200eda651f0d9b9b79827efa",
+        "sha256": "ec57bef4a83665b7234b452a6c0f9d2c359a596a83afb266a4c1891d976386b6"
+      },
+      "trident/slide_encoder_models/model_zoo/reusable_blocks/__init__.py": {
+        "git_blob": "8b137891791fe96927ad78e64b0aad7bded08bdc",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      "trident/wsi_objects/CZIWSI.py": {
+        "git_blob": "884b1acb225e5e468e15e64d72dd9320bfe46895",
+        "sha256": "25d52ea7eb93a059340b96dad33a0028407ea813987144adfc8d111b9c9e5d78"
+      },
+      "trident/wsi_objects/CuCIMWSI.py": {
+        "git_blob": "829ef72530fbdccaac94c078236353553c13f72c",
+        "sha256": "11317f468f75508ebc69e1b56b7ba7b5629e91b2e6fcfc5ddc2d465c2614f0ae"
+      },
+      "trident/wsi_objects/ISyntaxWSI.py": {
+        "git_blob": "ac1c60b095a5bc5d25fb9b9898341f342ee48ded",
+        "sha256": "75156e356d1127479f5af2b016f30c5ec7996f539031a9879e96c9a61c94253c"
+      },
+      "trident/wsi_objects/ImageWSI.py": {
+        "git_blob": "d9851bb75dd390564226c3ceff2d4bc6841f89bf",
+        "sha256": "a4b0c9375d100cbd92eb090ca5cffe0212ede4ee8690d1f39320c2ac753680c3"
+      },
+      "trident/wsi_objects/OMEZarrWSI.py": {
+        "git_blob": "d5318da1a7ee87649b529c871c04a80888ba9cbf",
+        "sha256": "7c0c161404df7302cf77ae17d72c6e02c1a3d1b79a6c5aad4b370aee91f66bc0"
+      },
+      "trident/wsi_objects/OpenSlideWSI.py": {
+        "git_blob": "66e43f8e99ebe0ee18c25b9ae71f6c97c5c90ba8",
+        "sha256": "82fa73cd31870c4bc64fa4636e2bc354151d6a433a2bd6ec0087bd765eaf3c8e"
+      },
+      "trident/wsi_objects/SDPCWSI.py": {
+        "git_blob": "a6e1e976789838bc24a143595641f69d1c6f28d9",
+        "sha256": "532081c08dccd7b05ff7cb6bc2c77826373cf8088dc7e08143dd921f12a88f3e"
+      },
+      "trident/wsi_objects/WSI.py": {
+        "git_blob": "87544325a7edaf8087fe31c8f4708996b5cffd2c",
+        "sha256": "4827a7382760332ca78144d9b3cc899ed2e8d0d9f660bf42c16f1a0ab6f88ac2"
+      },
+      "trident/wsi_objects/WSIFactory.py": {
+        "git_blob": "d30bc4789553571f88a47643d9ea12d301278d87",
+        "sha256": "1d404fbe29bf51cce79ac40d9720c8799b8a780ded186d6cbdf3503b598fc2bf"
+      },
+      "trident/wsi_objects/WSIPatcher.py": {
+        "git_blob": "bde4bed9df4edfaba2d6f785df2affada72d3f62",
+        "sha256": "48eb21637058cd5e47357e214eced83cd79ef061b2b68882b030565407194f70"
+      },
+      "trident/wsi_objects/WSIPatcherDataset.py": {
+        "git_blob": "43bf8e7bedea0e0d86771d2bd32f94c6fa41b73c",
+        "sha256": "0e1b956b68cd9194666ebb1a239857f4a149f890c40b52138324743ebc517cd4"
+      },
+      "trident/wsi_objects/__init__.py": {
+        "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "repo": "https://github.com/mahmoodlab/TRIDENT.git"
+  }
+}

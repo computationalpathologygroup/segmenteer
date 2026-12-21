@@ -37,7 +37,7 @@ class HESTSegmenter(NumpySegmenter):
         checkpoint_path: str | None = None,
         device: str | None = None,
         confidence_threshold: float = 0.5,
-        mpp: float | None = 8,
+        mpp: float | None = 1,
         *args,
         **kwargs,
     ):
@@ -51,7 +51,7 @@ class HESTSegmenter(NumpySegmenter):
         self.checkpoint_path = checkpoint_path
         self.confidence_threshold = confidence_threshold
         if mpp is None:
-            mpp = 8
+            mpp = 1
         self.mpp = mpp
         self.device = torch.device(resolve_torch_device(device))
         print(f"Initializing HEST model at {self.mpp} MPP")
@@ -106,7 +106,7 @@ class HESTSegmenter(NumpySegmenter):
         # Expose the model only after complete checkpoint loading.
         self._model = None
         self._transform = None
-        model = deeplabv3_resnet50(weights=None, num_classes=2)
+        model = deeplabv3_resnet50(weights=None, weights_backbone=None, num_classes=2)
         try:
             checkpoint_file = self._checkpoint_file()
             import os

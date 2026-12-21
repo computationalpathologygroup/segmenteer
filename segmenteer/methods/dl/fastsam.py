@@ -30,6 +30,7 @@ class FastSAMSegmenter(NumpySegmenter):
         iou: float = 0.9,
         device: str | None = None,
         imgsz: int = 1024,
+        checkpoint_path: str | Path | None = None,
         *args,
         **kwargs,
     ):
@@ -38,6 +39,9 @@ class FastSAMSegmenter(NumpySegmenter):
             mpp = 10
         self.mpp = mpp
         self.model_name = model_name
+        if checkpoint_path is not None:
+            from segmenteer.model_cache import local_checkpoint
+            self.checkpoint_path = str(local_checkpoint(checkpoint_path))
         self.text_prompt = text_prompt
         self.conf = conf
         self.iou = iou
@@ -61,7 +65,7 @@ class FastSAMSegmenter(NumpySegmenter):
             raise ImportError(
                 "ultralytics is required for FastSAMSegmenter. Install with: uv sync --extra fastsam"
             ) from exc
-        model_path = find_local_model(_MODEL_NAMESPACE, self.model_name)
+        model_path = Path(self.checkpoint_path) if hasattr(self, "checkpoint_path") else find_local_model(_MODEL_NAMESPACE, self.model_name)
         if model_path is not None:
             mode = (
                 f"text prompt {self.text_prompt!r}"

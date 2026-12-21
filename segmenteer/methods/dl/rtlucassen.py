@@ -12,9 +12,11 @@ def get_model_cache_dir() -> Path:
 
 class RTLucassenSlideSegmenter(NumpySegmenter):
     APPLY_TO_GRAYSCALE = False
+    _DEFAULT_TARGET_MAGNIFICATION = 1.25
+    _DEFAULT_RESOLUTION_POLICY = "scanner_relative"
 
     def __init__(
-        self, mpp: float | None = 7.04, device: str | None = None, *args, **kwargs
+        self, mpp: float | None = 7.04, device: str | None = None, *args, model_dir: str | None = None, **kwargs
     ):
         device = resolve_torch_device(device, allow_mps=False)
         super().__init__(*args, **kwargs)
@@ -22,6 +24,8 @@ class RTLucassenSlideSegmenter(NumpySegmenter):
             mpp = 7.04
         self.mpp = mpp
         self.device = device
+        if model_dir is not None:
+            self.model_dir = str(Path(model_dir).expanduser().resolve(strict=True))
         self.segmenter = None
 
     @property
@@ -37,7 +41,7 @@ class RTLucassenSlideSegmenter(NumpySegmenter):
                     "slidesegmenter is required for RTLucassenSlideSegmenter. Install with: uv sync --extra rtlucassen"
                 ) from exc
             # Allow SlideSegmenter to use its existing local weight cache.
-            cache = get_model_cache_dir()
+            cache = Path(self.model_dir) if hasattr(self, "model_dir") else get_model_cache_dir()
             has_local_weights = any(
                 path.is_file()
                 for suffix in ("*.pth", "*.pt", "*.ckpt")
@@ -51,7 +55,7 @@ class RTLucassenSlideSegmenter(NumpySegmenter):
             with measure_phase("model_initialization"):
                 self.segmenter = SlideSegmenter(
                     device=self.device,
-                    alternative_directory=get_model_cache_dir(),
+                    alternative_directory=cache,
                     pen_marking_segmentation=False,
                 )
         normalized = image / 255

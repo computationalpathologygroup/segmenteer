@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
-import yaml
 from segmenteer.methods.identity import architecture_label
 from segmenteer.metrics.supervised import (
     calculate_supervised_metrics,
@@ -22,6 +21,7 @@ from segmenteer.metrics.supervised import (
 from segmenteer.io.predictions import read_prediction
 from segmenteer.io.ground_truth import resolve_ground_truth, ANNOTATION_EXTENSIONS
 from segmenteer.io.atomic import write_text_atomic
+from segmenteer.io.hpc_store import stage_sqlite_file
 from segmenteer.io.asap import load_asap_xml
 from segmenteer.benchmark.evaluation_progress import EvaluationProgress
 from segmenteer.benchmark.slide_identity import validate_unique_slide_stems
@@ -32,8 +32,11 @@ from segmenteer.wsi.reader import NativeWSIReader
 __all__ = ["EvaluationSummary", "evaluate_output_directory", "main"]
 PREDICTIONS_DIR = "predictions"
 CONFIG_FILE = "config.yaml"
-SQLITE_SCHEMA_VERSION = 6
-EVALUATION_PROTOCOL_VERSION = 5
+SQLITE_SCHEMA_VERSION = 7
+EVALUATION_PROTOCOL_VERSION = 6
+EVALUATION_BACKENDS = ("vector", "raster-native", "raster-common")
+DEFAULT_EVALUATION_BACKEND = "raster-common"
+DEFAULT_EVALUATION_MPP = 5.0
 SIGNATURE_SAMPLE_BYTES = 1024 * 1024
 VECTOR_SUPERVISED_COLUMNS = (
     "dice",
@@ -63,6 +66,13 @@ VECTOR_SUPERVISED_COLUMNS = (
     "evaluation_domain",
     "calibration_source",
     "evaluation_tissue_groups",
+    "evaluation_backend",
+    "evaluation_grid_source",
+    "evaluation_mpp_x",
+    "evaluation_mpp_y",
+    "evaluation_width",
+    "evaluation_height",
+    "boundary_metric",
 )
 PUBLIC_COLUMNS = (
     "filename",
@@ -120,10 +130,8 @@ def _read_json(path: Path) -> dict:
 
 
 def _method_name(method_dir: Path) -> str:
-    try:
-        payload = yaml.safe_load((method_dir / CONFIG_FILE).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        payload = None
+    from segmenteer.io.mask_store import read_configuration
+    payload = read_configuration(method_dir)
     if isinstance(payload, dict):
         for key in ("display_name", "name", "method_name"):
             value = payload.get(key)
@@ -138,11 +146,15 @@ def _method_name(method_dir: Path) -> str:
 
 
 def _discover_predictions(output_dir: Path) -> list[tuple[Path, Path, str, str]]:
+    """Discover vector files and virtual paths for database-backed predictions."""
     discovered: list[tuple[Path, Path, str, str]] = []
-    for method_dir in sorted(
-        output_dir.iterdir(), key=lambda path: path.name.casefold()
-    ):
+    from segmenteer.io.mask_store import method_directories, stored_paths
+    from segmenteer.io.hpc_store import db_path
+    for method_dir in method_directories(output_dir):
         predictions_dir = method_dir / PREDICTIONS_DIR
+        if db_path(method_dir).is_file():
+            for prediction in stored_paths(method_dir):
+                discovered.append((method_dir, prediction, method_dir.name, _method_name(method_dir)))
         if not method_dir.is_dir() or not predictions_dir.is_dir():
             continue
         method_name = _method_name(method_dir)
@@ -288,6 +300,9 @@ def _write_ground_truth_matching(path: Path, rows: list[dict[str, str]]) -> None
 
 
 def _signature(path: Path | None) -> tuple[int, str]:
+    if path is not None and path.suffix == ".mask":
+        from segmenteer.io.mask_store import stored_signature
+        return stored_signature(path)
     if path is None or not path.is_file():
         return (-1, "")
     size = path.stat().st_size
@@ -316,24 +331,58 @@ def _evaluate_one(
     tissue_groups=("tissue",),
     progress_stage=None,
     reference_cache=None,
+    evaluation_backend="vector",
+    evaluation_mpp=None,
+    evaluation_memory_mb=4096,
 ) -> tuple[str, dict[str, Any]]:
     stage = progress_stage or (lambda name: None)
     metrics = _empty_metrics()
     if ground_truth_path is None:
         return ("skipped", metrics)
-    stage("Reading prediction geometry")
-    prediction = (
-        load_asap_xml(prediction_path, groups=("tissue",))
-        if prediction_path.suffix.casefold() == ".xml"
-        else read_prediction(prediction_path)
-    )
+    stage("Reading prediction")
+    if evaluation_backend != "vector" and prediction_path.suffix.casefold() == ".mask":
+        from segmenteer.io.mask_store import read_stored
+        prediction = read_stored(prediction_path, geometry=False)
+    else:
+        prediction = (
+            load_asap_xml(prediction_path, groups=("tissue",))
+            if prediction_path.suffix.casefold() == ".xml"
+            else read_prediction(prediction_path)
+        )
     if ground_truth_path is not None and ground_truth_path.is_file():
         native_mpp = calibration[0] if calibration is not None else None
+        image_size = calibration[1] if calibration is not None else None
+        calibration_source = calibration[2] if calibration is not None else "unavailable"
+        grid = None
+        if evaluation_backend != "vector":
+            from segmenteer.io.mask_store import MaskPrediction
+            from segmenteer.metrics.raster import EvaluationGrid
+            if isinstance(prediction, MaskPrediction):
+                stored_size = (prediction.native_width, prediction.native_height)
+                if image_size is not None and tuple(image_size) != stored_size:
+                    raise ValueError("Stored mask and WSI dimensions differ")
+                image_size = stored_size
+                if native_mpp is None:
+                    native_mpp = prediction.native_mpp
+                    calibration_source = "stored_mask"
+                elif calibration_source != "explicit_mpp" and any(
+                    not math.isclose(a, b, rel_tol=1e-6) for a, b in zip(native_mpp, prediction.native_mpp)
+                ):
+                    raise ValueError("Stored mask and WSI MPP differ; verify calibration")
+                if evaluation_backend == "raster-native":
+                    if not prediction.full_slide:
+                        raise ValueError("Cropped upstream masks require raster-common evaluation to preserve slide geometry.")
+                    grid = EvaluationGrid.create(image_size, native_mpp, shape=prediction.mask.shape)
+            if grid is None:
+                if image_size is None or native_mpp is None:
+                    raise ValueError("Raster evaluation of vectors requires WSI dimensions and MPP (--data)")
+                if evaluation_mpp is None:
+                    raise ValueError("Vector predictions have no native raster grid; specify --evaluation-mpp or use raster-common")
+                grid = EvaluationGrid.create(image_size, native_mpp, mpp=evaluation_mpp)
         if tolerance_um is not None and native_mpp is None:
             raise ValueError(
                 "NSD requires native MPP; supply --data or both --native-mpp-x and --native-mpp-y"
             )
-        image_size = calibration[1] if calibration is not None else None
         key = (
             ground_truth_path,
             native_mpp,
@@ -341,6 +390,7 @@ def _evaluate_one(
             tuple(tissue_groups),
             tolerance_um,
             step_um if tolerance_um is not None else None,
+            evaluation_backend,
         )
         cached = reference_cache.get(key) if reference_cache is not None else None
         if cached is None:
@@ -358,25 +408,35 @@ def _evaluate_one(
                 ground_truth,
                 mpp=native_mpp,
                 image_size=image_size,
-                boundary_tolerance_um=tolerance_um,
+                boundary_tolerance_um=tolerance_um if grid is None else None,
                 boundary_step_um=step_um,
             )
-            cached = ground_truth, reference
+            cached = ground_truth, reference, {}
             if reference_cache is not None:
                 reference_cache.clear()
                 reference_cache[key] = cached
-        ground_truth, reference = cached
+        ground_truth, reference, raster_cache = cached
         stage("Computing calibrated overlap")
-        values = calculate_supervised_metrics(
-            prediction,
-            ground_truth,
-            mpp=native_mpp,
-            image_size=image_size,
-            boundary_tolerance_um=tolerance_um,
-            boundary_step_um=step_um,
-            progress_stage=stage,
-            prepared_reference=reference,
-        )
+        if grid is None:
+            values = calculate_supervised_metrics(
+                prediction, ground_truth, mpp=native_mpp, image_size=image_size,
+                boundary_tolerance_um=tolerance_um, boundary_step_um=step_um,
+                progress_stage=stage, prepared_reference=reference,
+            )
+            values["boundary_metric"] = "vector-sampled-v1" if tolerance_um is not None else None
+            values["gt_slide_coverage_ratio"] = reference.coverage_ratio
+        else:
+            from segmenteer.metrics.raster import evaluate_raster
+            values = evaluate_raster(
+                prediction, reference.geometry, grid, tolerance_um=tolerance_um,
+                memory_mb=evaluation_memory_mb, reference_cache=raster_cache,
+            )
+            values["gt_outside_area_px2"] = reference.outside_area
+            values["evaluation_grid_source"] = (
+                "common" if evaluation_backend == "raster-common" else
+                "native_mask" if isinstance(prediction, MaskPrediction) else "vector_fallback"
+            )
+        values["evaluation_backend"] = evaluation_backend
         counts = ground_truth.get("segmenteer_annotation_counts", {})
         values.update(
             gt_annotation_count=counts.get("total"),
@@ -388,11 +448,8 @@ def _evaluate_one(
         values["evaluation_domain"] = (
             "slide_bounds" if image_size is not None else "unbounded"
         )
-        values["calibration_source"] = (
-            calibration[2] if calibration is not None else "unavailable"
-        )
+        values["calibration_source"] = calibration_source
         values["evaluation_tissue_groups"] = ",".join(tissue_groups)
-        values["gt_slide_coverage_ratio"] = reference.coverage_ratio
         if native_mpp is not None:
             values["native_mpp_x"], values["native_mpp_y"] = native_mpp
         for column in VECTOR_SUPERVISED_COLUMNS:
@@ -502,8 +559,8 @@ def _connect(path: Path | str) -> sqlite3.Connection:
         path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=30.0)
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode=WAL")
-    connection.execute("PRAGMA synchronous=NORMAL")
+    connection.execute("PRAGMA journal_mode=DELETE")
+    connection.execute("PRAGMA synchronous=FULL")
     connection.execute("PRAGMA busy_timeout=30000")
     connection.execute(
         "\n        CREATE TABLE IF NOT EXISTS metrics (\n            filename TEXT NOT NULL,\n            run_id TEXT NOT NULL,\n            method_name TEXT NOT NULL,\n            formal_name TEXT,\n            evaluation_mode TEXT NOT NULL,\n            dice_score REAL,\n            dice REAL,\n            iou REAL,\n            precision REAL,\n            recall REAL,\n            over_segmentation_rate REAL,\n            under_segmentation_rate REAL,\n            oversegmentation REAL,\n            undersegmentation REAL,\n            evaluation_error TEXT NOT NULL,\n            computed_at_utc TEXT NOT NULL,\n            prediction_size INTEGER NOT NULL,\n            prediction_mtime_ns INTEGER NOT NULL,\n            ground_truth_size INTEGER NOT NULL,\n            ground_truth_mtime_ns INTEGER NOT NULL,\n            PRIMARY KEY (filename, run_id)\n        )\n        "
@@ -583,7 +640,7 @@ def _connect(path: Path | str) -> sqlite3.Connection:
         **{
             name: "TEXT"
             if name
-            in {"evaluation_domain", "calibration_source", "evaluation_tissue_groups"}
+            in {"evaluation_domain", "calibration_source", "evaluation_tissue_groups", "evaluation_backend", "evaluation_grid_source", "boundary_metric"}
             else "REAL"
             for name in VECTOR_SUPERVISED_COLUMNS
         },
@@ -630,6 +687,9 @@ def _metric_engine_fingerprint() -> str:
     paths = (
         root / "core" / "utils.py",
         root / "metrics" / "supervised.py",
+        root / "metrics" / "raster.py",
+        root / "io" / "mask_store.py",
+        Path(__file__).resolve(),
         root / "io" / "asap.py",
         root / "io" / "predictions.py",
         root / "io" / "ground_truth.py",
@@ -640,6 +700,14 @@ def _metric_engine_fingerprint() -> str:
         digest.update(str(path.relative_to(root)).encode("utf-8"))
         digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
+
+
+@lru_cache(maxsize=2)
+def _metric_dependency_versions(raster: bool):
+    from importlib.metadata import version
+
+    packages = ("numpy", "shapely", "scipy", "rasterio", "affine") if raster else ("numpy", "shapely")
+    return {package: version(package) for package in packages}
 
 
 def _evaluation_fingerprint(
@@ -655,6 +723,8 @@ def _evaluation_fingerprint(
     tissue_groups: tuple[str, ...],
     annotation_suffix: str | None = None,
     slide_signature: tuple[int, str] | None = None,
+    evaluation_backend: str = "vector",
+    evaluation_mpp: float | None = None,
 ) -> str:
     def file_state(
         path: Path | None, signature: tuple[int, str] | None = None
@@ -665,6 +735,9 @@ def _evaluation_fingerprint(
         return {"path": str(path.resolve()), "size": size, "digest": digest}
 
     payload = {
+        "evaluation_backend": evaluation_backend,
+        "evaluation_mpp": evaluation_mpp,
+        "dependencies": _metric_dependency_versions(evaluation_backend != "vector"),
         "protocol": EVALUATION_PROTOCOL_VERSION,
         "metric_engine": _metric_engine_fingerprint(),
         "prediction": file_state(prediction),
@@ -765,6 +838,9 @@ def evaluate_output_directory(
     boundary_tolerance_um: float | None = None,
     boundary_step_um: float = 10.0,
     tissue_groups: Iterable[str] = ("tissue",),
+    evaluation_backend: str = DEFAULT_EVALUATION_BACKEND,
+    evaluation_mpp: float | None = None,
+    evaluation_memory_mb: float = 4096,
     recompute: bool = False,
     validation_path: str | Path | None = None,
     show_progress: bool = False,
@@ -776,6 +852,18 @@ def evaluate_output_directory(
     bootstrap_seed: int = 42,
     min_bootstrap_slides: int = 20,
 ) -> EvaluationSummary:
+    if evaluation_backend not in EVALUATION_BACKENDS:
+        raise ValueError(f"Unknown evaluation backend: {evaluation_backend}")
+    if evaluation_backend == "vector" and evaluation_mpp is not None:
+        raise ValueError("Evaluation MPP applies only to raster backends")
+    if evaluation_backend == "raster-common" and evaluation_mpp is None:
+        evaluation_mpp = DEFAULT_EVALUATION_MPP
+    if evaluation_mpp is not None and (not math.isfinite(evaluation_mpp) or evaluation_mpp <= 0):
+        raise ValueError("Evaluation MPP must be positive and finite")
+    if evaluation_mpp is not None:
+        evaluation_mpp = float(evaluation_mpp)
+    if not math.isfinite(evaluation_memory_mb) or evaluation_memory_mb <= 0:
+        raise ValueError("Evaluation memory budget must be positive and finite")
     if not math.isfinite(progress_heartbeat_seconds) or progress_heartbeat_seconds < 0:
         raise ValueError("Progress heartbeat interval must be finite and nonnegative")
     if report_markdown:
@@ -811,11 +899,18 @@ def evaluate_output_directory(
     output_format = output_format.casefold()
     if output_format not in {"csv", "sqlite"}:
         raise ValueError("output_format must be 'csv' or 'sqlite'")
+    protocol_root = output_root
+    if evaluation_backend != "vector":
+        tag = evaluation_backend
+        if evaluation_mpp is not None:
+            tag += f"-mpp{evaluation_mpp:.17g}"
+        tag += "-no-nsd" if boundary_tolerance_um is None else f"-nsd{boundary_tolerance_um:.17g}um"
+        protocol_root = output_root / "evaluation" / tag
     default_name = "metrics.csv" if output_format == "csv" else "metrics.sqlite3"
     destination = (
         Path(metrics_path).expanduser().resolve()
         if metrics_path
-        else output_root / default_name
+        else protocol_root / default_name
     )
     predictions = _discover_predictions(output_root)
     manifest_path = output_root / "dataset_manifest.json"
@@ -835,7 +930,7 @@ def evaluate_output_directory(
         )
     if not predictions:
         raise FileNotFoundError(
-            f"No <method>/predictions/*.geojson or *.xml files found under: {output_root}"
+            f"No completed mask or vector predictions found under: {output_root}"
         )
     if gt_root is None and annotations_manifest is None:
         raise ValueError(
@@ -850,7 +945,7 @@ def evaluate_output_directory(
         ground_truth_matches, match_rows = _ground_truth_match_inventory(
             gt_root, predictions, annotation_suffix
         )
-    matching_path = output_root / "ground_truth_matching.csv"
+    matching_path = protocol_root / "ground_truth_matching.csv"
     _write_ground_truth_matching(matching_path, match_rows)
     missing_count = sum(row["status"] == "missing_annotation" for row in match_rows)
     unused_count = sum(row["status"] == "unmatched_annotation" for row in match_rows)
@@ -936,13 +1031,13 @@ def evaluate_output_directory(
     cache_path: Path | str = (
         destination if output_format == "sqlite" else ":memory:"
     )
-    with EvaluationProgress(
+    with stage_sqlite_file(cache_path) as (active_cache, publish), EvaluationProgress(
         len(predictions),
         enabled=show_progress,
         heartbeat_seconds=progress_heartbeat_seconds,
     ) as progress:
         progress.finish_stage("Opening persistent evaluation cache")
-        connection = _connect(cache_path)
+        connection = _connect(active_cache)
         try:
             current_pairs = {
                 (prediction.name, run_id) for _, prediction, run_id, _ in predictions
@@ -988,6 +1083,8 @@ def evaluate_output_directory(
                         tissue_groups=tissue_groups,
                         annotation_suffix=annotation_suffix,
                         slide_signature=slide_signature_cache.get(slide_path),
+                        evaluation_backend=evaluation_backend,
+                        evaluation_mpp=evaluation_mpp,
                     )
                     existing = connection.execute(
                         "SELECT * FROM metrics WHERE filename=? AND run_id=?",
@@ -1029,9 +1126,10 @@ def evaluate_output_directory(
                         tissue_groups=tissue_groups,
                         progress_stage=progress.stage,
                         reference_cache=reference_cache,
+                        evaluation_backend=evaluation_backend,
+                        evaluation_mpp=evaluation_mpp,
+                        evaluation_memory_mb=evaluation_memory_mb,
                     )
-                    supervised += mode == "supervised"
-                    skipped += mode == "skipped"
                     if (
                         _signature(prediction_path) != pred_sig
                         or _signature(gt_path) != gt_sig
@@ -1039,6 +1137,8 @@ def evaluate_output_directory(
                         raise RuntimeError(
                             "Prediction or ground truth changed during evaluation; retry this result"
                         )
+                    supervised += mode == "supervised"
+                    skipped += mode == "skipped"
                     result = _row(
                         filename=prediction_path.name,
                         run_id=run_id,
@@ -1058,6 +1158,7 @@ def evaluate_output_directory(
                         error=error,
                     )
                 progress.stage("Saving evaluation result")
+                result["evaluation_backend"] = evaluation_backend
                 _upsert_sqlite(
                     connection,
                     result,
@@ -1065,6 +1166,7 @@ def evaluate_output_directory(
                     _signature(gt_path),
                     fingerprint if result["evaluation_mode"] != "failed" else None,
                 )
+                publish(connection)
                 progress.advance(
                     result["evaluation_mode"],
                     error=f"{prediction_path.name}: {result['evaluation_error']}"
@@ -1097,7 +1199,7 @@ def evaluate_output_directory(
             Path(validation_path).expanduser().resolve()
             if validation_path is not None
             else (
-                output_root / "evaluation_validation.csv"
+                protocol_root / "evaluation_validation.csv"
                 if gt_root is not None or annotations_manifest is not None
                 else None
             )
@@ -1122,14 +1224,14 @@ def evaluate_output_directory(
         markdown = (
             Path(report_path).expanduser().resolve()
             if report_path is not None
-            else output_root / "benchmark_report.md"
+            else protocol_root / "benchmark_report.md"
         )
         if show_progress:
             Console(stderr=True).print(
                 "Generating Markdown benchmark report and bootstrap intervals...",
                 highlight=False,
             )
-        bootstrap_summary = output_root / "bootstrap_summary.csv"
+        bootstrap_summary = protocol_root / "bootstrap_summary.csv"
         build_markdown_report(
             report_rows,
             output_path=markdown,
@@ -1141,6 +1243,8 @@ def evaluate_output_directory(
             data_dir=data_dir,
             boundary_tolerance_um=boundary_tolerance_um,
             boundary_step_um=boundary_step_um,
+            evaluation_backend=evaluation_backend,
+            evaluation_mpp=evaluation_mpp,
             tissue_groups=tissue_groups,
             bootstrap_resamples=bootstrap_resamples,
             bootstrap_confidence=bootstrap_confidence,
@@ -1172,7 +1276,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output", "--output-dir",
         required=True,
         metavar="DIR",
-        help="Runner experiment directory containing <method>/predictions/.",
+        help="Runner experiment directory containing configuration databases or prediction directories.",
     )
     parser.add_argument(
         "--ground-truth",
@@ -1200,7 +1304,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--metrics",
         metavar="PATH",
-        help="Output metrics file. Defaults to <output>/metrics.csv or metrics.sqlite3.",
+        help="Output metrics file. By default, raster metrics are saved under <output>/evaluation/<protocol>/; vector metrics remain under <output>/.",
     )
     parser.add_argument(
         "--recompute",
@@ -1223,6 +1327,18 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Explicit native Y MPP when scanner metadata is unavailable.",
     )
     parser.add_argument(
+        "--evaluation-backend", choices=EVALUATION_BACKENDS, default=DEFAULT_EVALUATION_BACKEND,
+        help="Common physical raster grid (default), native mask grid, or vector geometry.",
+    )
+    parser.add_argument(
+        "--evaluation-mpp", type=float,
+        help="Common-grid MPP (default 5); in raster-native, explicit fallback MPP for vectors.",
+    )
+    parser.add_argument(
+        "--evaluation-memory-mb", type=float, default=4096,
+        help="Estimated raster working-memory budget in MiB (not a process RSS limit).",
+    )
+    parser.add_argument(
         "--boundary-tolerance-um",
         type=float,
         help="Predeclared physical boundary tolerance for NSD.",
@@ -1231,7 +1347,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--boundary-step-um",
         type=float,
         default=10.0,
-        help="Maximum physical sampling interval for NSD.",
+        help="Maximum physical sampling interval for vector NSD.",
     )
     parser.add_argument(
         "--tissue-groups",
@@ -1316,6 +1432,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         native_mpp=native_mpp,
         boundary_tolerance_um=args.boundary_tolerance_um,
         boundary_step_um=args.boundary_step_um,
+        evaluation_backend=args.evaluation_backend,
+        evaluation_mpp=args.evaluation_mpp,
+        evaluation_memory_mb=args.evaluation_memory_mb,
         tissue_groups=groups,
         recompute=args.recompute,
         validation_path=args.validation_report,

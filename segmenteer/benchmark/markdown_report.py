@@ -193,6 +193,8 @@ def build_markdown_report(
     data_dir: str | Path | None = None,
     boundary_tolerance_um: float | None = None,
     boundary_step_um: float = 10.0,
+    evaluation_backend: str = "vector",
+    evaluation_mpp: float | None = None,
     tissue_groups: Iterable[str] = ("tissue",),
     bootstrap_resamples: int = 10000,
     bootstrap_confidence: float = 0.95,
@@ -424,7 +426,10 @@ def build_markdown_report(
         "",
         "| Parameter | Setting |",
         "| --- | --- |",
-        "| Input/output | ASAP XML or GeoJSON polygon geometry |",
+        "| Evaluation backend | " + _label(evaluation_backend) + " |",
+        "| Evaluation MPP (requested or vector fallback) | " + _label(evaluation_mpp if evaluation_mpp is not None else "Native grid or not applicable") + " |",
+        "| Input/output | Native masks or vector annotations |",
+        "| Rasterization | " + ("Pixel-centre inclusion; nearest-neighbour mask alignment" if evaluation_backend != "vector" else "Not applicable") + " |",
         "| Ground-truth directory | " + _label(ground_truth_dir or "None") + " |",
         "| Annotation matching report | "
         + _label(ground_truth_matching_path or "Not generated")
@@ -440,7 +445,7 @@ def build_markdown_report(
         + " |",
         "| NSD boundary sampling | "
         + (
-            f"{boundary_step_um:g} µm"
+            (f"{boundary_step_um:g} µm" if evaluation_backend == "vector" else "Length-weighted 2×2 contour cells; physical EDT")
             if boundary_tolerance_um is not None
             else "Not applicable"
         )

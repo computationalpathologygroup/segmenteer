@@ -175,7 +175,7 @@ def _launch_shards(
     worker_count: int,
     slide_order: str,
     cpu_parallel: bool,
-    output_format: str = "geojson",
+    output_format: str = "mask",
 ) -> None:
     processes: list[subprocess.Popen] = []
     print(f"Launching {worker_count} cooperative slide worker(s) into {output_dir}")
@@ -234,7 +234,7 @@ def _unique_methods(methods: Sequence[object], *, warn: bool = True) -> list[obj
 
 
 def _prepare_parallel_resume(
-    methods: Sequence[object], output_dir: Path, output_format: str = "geojson"
+    methods: Sequence[object], output_dir: Path, output_format: str = "mask"
 ) -> None:
     from segmenteer.benchmark.locking import claim_method_locks
     from segmenteer.benchmark.resume import DatasetResumeStore
@@ -262,7 +262,7 @@ def run_directory(
     worker_script: str | Path | None = None,
     shard_index: int | None = None,
     shard_count: int | None = None,
-    output_format: str = "geojson",
+    output_format: str = "mask",
 ) -> Path:
     output_format = normalize_prediction_format(output_format)
     methods = _unique_methods(methods, warn=shard_index is None)
@@ -330,6 +330,8 @@ def run_directory(
     print(f"Methods: {len(methods)}")
     print(f"Slide order: {selected_order}")
     worker_count = min(_resolve_workers(workers, methods), len(images))
+    if output_format == "mask" and worker_count > 1:
+        raise ValueError("Mask storage requires --workers 1")
     if worker_count > 1:
         if worker_script is None:
             raise ValueError(
@@ -354,11 +356,7 @@ def run_directory(
             cpu_parallel=not _uses_accelerator(methods),
             output_format=output_format,
         )
-        from segmenteer.benchmark.timing import rebuild_timing_csv
-        from segmenteer.benchmark.console import BenchmarkReporter
 
-        summaries = rebuild_timing_csv(prepared)
-        BenchmarkReporter().print_summary(summaries, expected_slides=len(images))
         return prepared
     from segmenteer.benchmark.workflows import run_dataset
 
@@ -391,7 +389,7 @@ def run_directory_cli(
     workers: int | str = "auto",
     project_root: str | Path | None = None,
     argv: Sequence[str] | None = None,
-    output_format: str = "geojson",
+    output_format: str = "mask",
 ) -> Path:
     parser = argparse.ArgumentParser(
         description="Run Segmenteer inference over a WSI directory."
@@ -422,7 +420,7 @@ def run_directory_cli(
     parser.add_argument("--slide-order", choices=SLIDE_ORDERS)
     parser.add_argument(
         "--output-format",
-        choices=("geojson", "xml"),
+        choices=("geojson", "xml", "mask"),
         default=normalize_prediction_format(output_format),
         help="prediction serialization format",
     )

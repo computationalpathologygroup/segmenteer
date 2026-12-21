@@ -224,10 +224,90 @@ class CxTissueSegSegmenter(NumpySegmenter):
             with measure_phase("model_initialization"):
                 self._load_model()
         # Positive logits correspond to tissue.
-        mask = np.asarray(self._segmenter(image).to_binary().get_mask())
-        if mask.shape != image.shape[:2] or mask.dtype != np.bool_:
-            raise ValueError(
-                f"CxTissueSeg returned invalid binary mask {mask.shape} {mask.dtype}; "
-                f"expected {image.shape[:2]} bool"
-            )
-        return mask
+        with measure_phase("algorithm"):
+            prediction = self._segmenter(image)
+        with measure_phase("native_postprocessing"):
+            binary = prediction.to_binary()
+        with measure_phase("output_conversion"):
+            mask = np.asarray(binary.get_mask())
+            if mask.shape != image.shape[:2] or mask.dtype != np.bool_:
+                raise ValueError(
+                    f"CxTissueSeg returned invalid binary mask {mask.shape} {mask.dtype}; "
+                    f"expected {image.shape[:2]} bool"
+                )
+            return mask
+
+
+class CxTissueSegNative(CxTissueSegSegmenter):
+    """Strict Conflux reference: use upstream defaults and preserve its mask."""
+
+    _DEFAULT_TARGET_MAGNIFICATION = 0.25
+
+    @classmethod
+    def validate_reference_params(cls, params):
+        if (params.get("mpp") not in (None, cls.MODEL_MPP)
+                or params.get("target_magnification") not in (None, 0.25)
+                or params.get("resolution_policy") not in (None, "physical")):
+            raise ValueError("cx-tissue-seg-native requires fixed 40 MPP (0.25x nominal).")
+        if params.get("min_area", 0) != 0 or params.get("min_area_um2") not in (None, 0):
+            raise ValueError("cx-tissue-seg-native does not allow additional area filtering.")
+        batch = params.get("batch_size", 1)
+        if type(batch) is not int or batch != 1:
+            raise ValueError("cx-tissue-seg-native requires upstream batch_size=1.")
+        if params.get("revision") not in (None, cls.MODEL_REVISION):
+            raise ValueError("cx-tissue-seg-native requires the pinned official checkpoint revision.")
+
+    def __init__(self, mpp: float | None = 40.0, device: str | None = "cpu",
+                 batch_size: int = 1, model_path: str | Path | None = None,
+                 revision: str | None = None, auto_download: bool = True,
+                 min_area: int = 0, min_area_um2: float | None = None, reader=None):
+        self.validate_reference_params(dict(mpp=mpp, batch_size=batch_size,
+                                            revision=revision, min_area=min_area,
+                                            min_area_um2=min_area_um2))
+        super().__init__(mpp=mpp, device=device, batch_size=batch_size,
+                         model_path=model_path, revision=self.MODEL_REVISION,
+                         auto_download=auto_download, min_area=min_area,
+                         min_area_um2=min_area_um2, reader=reader)
+
+    @property
+    def name(self) -> str:
+        return "cx-tissue-seg-native"
+
+    @property
+    def prediction_protocol(self) -> str:
+        return "conflux-upstream-mask-v1"
+
+    def _resolve_model_path(self) -> Path:
+        path = super()._resolve_model_path()
+        # The parent validates downloaded/cached pinned assets, but not explicit paths.
+        if self.model_path is not None and self._sha256(path) != self.MODEL_SHA256:
+            raise ValueError(f"CxTissueSeg local checkpoint SHA256 mismatch: {path}")
+        return path
+
+    def _load_model(self) -> None:
+        import onnxruntime as ort
+        from conflux_segmentation import Segmenter
+
+        path = self._resolve_model_path()
+        providers = self._providers(ort)
+        session = ort.InferenceSession(str(path), providers=providers)
+        active = session.get_providers()
+        if not active or active[0] != providers[0]:
+            raise RuntimeError(f"CxTissueSeg requested {providers[0]} but active providers are {active!r}.")
+        # Disallow a session-level retry on another provider. ORT's ordinary
+        # per-operator placement within the configured providers is unchanged.
+        session.disable_fallback()
+        segmenter = Segmenter.from_onnx(session, activation="sigmoid")
+        self._onnx_session = session
+        self._segmenter = segmenter
+
+    def segment_native(self, path):
+        self.validate_reference_params(dict(mpp=self.mpp,
+                                            target_magnification=self.target_magnification,
+                                            resolution_policy=self.resolution_policy,
+                                            batch_size=self.batch_size, revision=self.revision,
+                                            min_area=self.min_area, min_area_um2=self.min_area_um2))
+        return super().segment_native(path)
+
+    def segment(self, path):
+        raise ValueError("cx-tissue-seg-native requires native mask output; use --format mask.")

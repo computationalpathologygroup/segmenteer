@@ -61,21 +61,18 @@ def _onnx_intra_op_threads() -> int:
 
 
 class LIBTRIDENTCPGSegmenter(_TridentSegmentationModel):
-    def __init__(self, **build_kwargs: dict[str, Any]):
+    def __init__(self, checkpoint_path=None, **build_kwargs: dict[str, Any]):
         if not _TORCH_AVAILABLE or not _ONNX_AVAILABLE:
             raise ImportError(
                 "torch, torchvision, trident, and onnxruntime are required for CPG tissue segmenter.\nInstall with: pip install 'segmenteer[cpg]'"
             )
         self.batch_size = 64
+        self.checkpoint_path = checkpoint_path
         super().__init__(**build_kwargs)
 
     def _build(self) -> tuple[nn.Module, transforms.Compose]:
-        model_ckpt_name = "cpg.onnx"
-        weights_path = get_model_cache_dir() / Path(model_ckpt_name)
-        if not weights_path.exists():
-            raise FileNotFoundError(
-                f"CPG model weights not found at '{weights_path}'. Expected ONNX weights file 'models/cpg/cpg.onnx'. Ensure the model assets are present and installed correctly before initializing LIBTRIDENTCPGSegmenter."
-            )
+        from segmenteer.methods.dl._trident_assets import cpg_checkpoint
+        weights_path = cpg_checkpoint(self.checkpoint_path)
         available_providers = onnxruntime.get_available_providers()
         providers = ["CPUExecutionProvider"]
         if "CUDAExecutionProvider" in available_providers:

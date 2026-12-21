@@ -21,6 +21,7 @@ from segmenteer.cli.commands import (
     _normalise_params,
     _validate_atlas_params,
     _validate_constructor,
+    _validate_output_policy,
     _workers_arg,
 )
 from segmenteer.cli.datasets import load_dataset
@@ -59,26 +60,30 @@ def load_benchmark_configs(source: str | Path) -> list[tuple[str, dict]]:
             if "improved" in params and params["improved"] is not False:
                 raise ValueError("fesi-basic always uses improved=false.")
             params["improved"] = False
-        if name == "atlaspatch-sam2":
+        if name in ("atlaspatch-sam2", "atlaspatch-sam2-native"):
             _validate_atlas_params(params)
         result.append((name, params))
     return result
 
 
 def _parser(command_name: str = "multi-method") -> argparse.ArgumentParser:
+    compact = command_name == "benchmark-compact"
     parser = argparse.ArgumentParser(
         prog=f"segmenteer {command_name}",
         description="Run multiple tissue-segmentation configurations without ground-truth annotations.",
     )
     parser.add_argument("--dataset", type=Path, required=True, help="WSI directory or CSV with a path column")
     parser.add_argument("--configs", type=Path, required=True, help="YAML list of methods and params (no annotations required)")
-    parser.add_argument("--output-dir", type=Path, default=Path("outputs") / DEFAULT_EXPERIMENT_NAME)
-    parser.add_argument("--format", "--output-format", dest="output_format", choices=("xml", "geojson"), default="geojson")
+    parser.set_defaults(compact=compact, command_name=command_name)
+    parser.add_argument("--output-dir", type=Path, default=Path("outputs") / ("benchmark-compact" if compact else DEFAULT_EXPERIMENT_NAME))
+    parser.add_argument("--format", "--output-format", dest="output_format", choices=("mask",) if compact else ("xml", "geojson", "mask"), default="mask")
     parser.add_argument("--workers", type=_workers_arg, default=1)
     parser.add_argument("--device", help="Default device for models that explicitly support it; YAML params.device wins")
     parser.add_argument("--path-column", default="path")
     parser.add_argument("--slide-order", choices=SLIDE_ORDERS, default="smallest-first")
     parser.add_argument("--wsi-reader", choices=("auto", "openslide", "tifffile"))
+    parser.add_argument("--warmup-slides", type=int, choices=(0,), default=0, help="Compatibility option; warm-up is disabled")
+    parser.add_argument("--method-index", type=int, help="Select one zero-based configuration index (e.g. SLURM array task)")
     parser.add_argument("--dry-run", action="store_true", help="Validate inputs and configurations without starting models")
     parser.add_argument("--shard-index", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--shard-count", type=int, help=argparse.SUPPRESS)
@@ -95,11 +100,11 @@ def _build_methods(entries: list[tuple[str, dict]], default_device: str | None):
                 isinstance(target, type) and "device" in inspect.signature(target).parameters
             ):
                 params["device"] = default_device
-        if name == "atlaspatch-sam2":
+        if name in ("atlaspatch-sam2", "atlaspatch-sam2-native"):
             _validate_atlas_params(params)
         _validate_constructor(target, params, name)
         segmenters.append(_make_segmenter(target, params, name))
-    # Fail early on duplicate configurations, without modifying existing outputs.
+    # Validate duplicate configurations before writing outputs.
     make_run_ids(segmenters)
     return segmenters
 
@@ -115,11 +120,12 @@ def main(argv: Sequence[str] | None = None, *, command_name: str = "multi-method
 
 def _execute(args: argparse.Namespace) -> None:
     from segmenteer.benchmark.workflows import prepare_dataset_output, run_dataset
-    from segmenteer.benchmark.console import BenchmarkReporter
-    from segmenteer.benchmark.timing import rebuild_timing_csv
+
 
     images = load_dataset(args.dataset, path_column=args.path_column, slide_order=args.slide_order)
     entries = load_benchmark_configs(args.configs)
+    for name, params in entries:
+        _validate_output_policy(name, params, args.output_format)
     output_dir = args.output_dir.expanduser().resolve()
     if args.wsi_reader:
         os.environ["WSI_READER"] = args.wsi_reader
@@ -129,8 +135,7 @@ def _execute(args: argparse.Namespace) -> None:
         args.shard_count < 2 or args.workers != 1 or args.dry_run
     ):
         raise ValueError("Invalid internal benchmark shard configuration.")
-    # Config/YAML and cohort validation before inference; dry-run must not
-    # instantiate weights or generate any output artifacts.
+    # Validate configuration and cohort without loading weights or writing dry-run artifacts.
     if args.dry_run:
         for index, (name, params) in enumerate(entries, 1):
             target = get_class(name)
@@ -145,24 +150,49 @@ def _execute(args: argparse.Namespace) -> None:
         print(f"Dataset: {len(images)} slides | {len(entries)} configurations | output={output_dir}")
         return
 
+    if args.warmup_slides < 0:
+        raise ValueError('--warmup-slides must be nonnegative')
+    if args.method_index is not None:
+        if not 0 <= args.method_index < len(entries):
+            raise ValueError('Invalid method index')
+        entries = [entries[args.method_index]]
+    if (args.output_format == 'mask' or os.environ.get('SEGMENTEER_SQLITE_SCRATCH')) and args.workers not in (1, 'auto'):
+        raise ValueError('Mask containers require one writer per configuration; use --workers 1')
+    if args.shard_index is None and args.method_index is None and len(entries) > 1 and args.workers in (1, 'auto'):
+        # Construct models only in child processes to isolate GPU allocations.
+        if len({yaml.safe_dump({"name": n, "params": p}, sort_keys=True) for n,p in entries}) != len(entries):
+            raise ValueError("Duplicate method entries")
+        prepare_dataset_output(images=images, output_dir=output_dir, output_format=args.output_format, flat_masks=args.compact)
+        for index in range(len(entries)):
+            command = [sys.executable, '-m', 'segmenteer.cli', args.command_name,
+                       '--dataset', str(args.dataset.resolve()), '--configs', str(args.configs.resolve()),
+                       '--output-dir', str(output_dir), '--format', args.output_format, '--workers', '1',
+                       '--path-column', args.path_column, '--slide-order', args.slide_order,
+                       '--method-index', str(index), '--warmup-slides', str(args.warmup_slides)]
+            if args.device is not None:
+                command.extend(('--device', args.device))
+            if args.wsi_reader is not None:
+                command.extend(('--wsi-reader', args.wsi_reader))
+            subprocess.run(command, check=True)
+
+        return
     segmenters = _build_methods(entries, args.device)
     if args.shard_index is not None:
         images = _shard_images(images, shard_index=args.shard_index, shard_count=args.shard_count)
         run_dataset(segmenters, images, output_dir=output_dir,
-                    output_format=args.output_format, shared_method_workers=True)
+                    output_format=args.output_format, shared_method_workers=True, flat_masks=args.compact)
         return
 
-    worker_count = min(_resolve_workers(args.workers, segmenters), len(images))
+    worker_count = 1 if args.output_format == "mask" or os.environ.get("SEGMENTEER_SQLITE_SCRATCH") else min(_resolve_workers(args.workers, segmenters), len(images))
     print(f"Multi-method inference: {len(images)} slides, {len(segmenters)} configurations, {worker_count} worker(s)")
     print(f"Experiment: {output_dir}")
     if worker_count <= 1:
-        run_dataset(segmenters, images, output_dir=output_dir, output_format=args.output_format)
+        run_dataset(segmenters, images, output_dir=output_dir, output_format=args.output_format, warmup_slides=args.warmup_slides, flat_masks=args.compact)
         return
 
-    # Existing cooperative runner semantics: prepare one shared experiment,
-    # then shard the cohort while retaining the same method IDs and resume data.
+    # Shard the cohort within one experiment, preserving method IDs and resume data.
     prepare_dataset_output(images=images, output_dir=output_dir,
-                           output_format=args.output_format)
+                           output_format=args.output_format, flat_masks=args.compact)
     _prepare_parallel_resume(segmenters, output_dir, args.output_format)
     processes = []
     try:
@@ -195,8 +225,6 @@ def _execute(args: argparse.Namespace) -> None:
         for proc in processes:
             proc.wait()
         raise
-    summaries = rebuild_timing_csv(output_dir)
-    BenchmarkReporter().print_summary(summaries, expected_slides=len(images))
 
 
 if __name__ == "__main__":

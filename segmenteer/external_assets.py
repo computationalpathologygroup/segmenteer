@@ -53,6 +53,12 @@ def _file_lock(path: Path):
     
     import fcntl
 
+    runtime = os.environ.get('SEGMENTEER_RUNTIME_DIR')
+    models = os.environ.get('SEGMENTEER_MODELS_DIR')
+    if runtime and models and offline() and path.resolve().is_relative_to(Path(models).resolve()):
+        # Offline assets are immutable; avoid writing provisioning locks in read-only containers.
+        key = hashlib.sha256(str(path.resolve()).encode()).hexdigest()
+        path = Path(runtime) / 'asset-locks' / (key + '.lock')
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as file:
         fcntl.flock(file.fileno(), fcntl.LOCK_EX)

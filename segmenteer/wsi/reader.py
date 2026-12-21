@@ -3,7 +3,8 @@ import math
 import os
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from contextlib import contextmanager, closing, nullcontext
 from pathlib import Path
 from typing import Any
 import numpy as np
@@ -14,6 +15,8 @@ from PIL import Image
 class WSIHandle:
     path: Path
     backend: str
+    _native: Any = field(default=None, repr=False, compare=False)
+    _metadata: dict = field(default_factory=dict, repr=False, compare=False)
 
 
 class NativeWSIReader:
@@ -48,65 +51,103 @@ class NativeWSIReader:
                 self._tiff_levels(tif)
             return WSIHandle(path=path, backend="tifffile")
 
-    def get_size(self, wsi: WSIHandle, level: int = 0) -> tuple[int, int]:
-        if wsi.backend == "openslide":
-            slide = self._open_openslide(wsi.path)
+    @contextmanager
+    def open(self, path: str | Path):
+        """Keep one native file open for one slide; close even on failure."""
+        path = Path(path)
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        backend = self.backend
+        if backend == 'auto':
             try:
-                if not 0 <= level < slide.level_count:
-                    raise IndexError(
-                        f"Level {level} is not available in {wsi.path.name}."
-                    )
-                width, height = slide.level_dimensions[level]
-                return (int(width), int(height))
-            finally:
-                slide.close()
-        with self._open_tiff(wsi.path) as tif:
-            levels = self._tiff_levels(tif)
-            if not 0 <= level < len(levels):
+                native = self._open_openslide(path)
+                backend = 'openslide'
+            except Exception:
+                native = self._open_tiff(path)
+                backend = 'tifffile'
+        else:
+            native = self._open_openslide(path) if backend == 'openslide' else self._open_tiff(path)
+        with closing(native):
+            yield WSIHandle(path, backend, native)
+
+    def _use(self, wsi: WSIHandle):
+        if wsi._native is not None:
+            return nullcontext(wsi._native)
+        native = self._open_openslide(wsi.path) if wsi.backend == 'openslide' else self._open_tiff(wsi.path)
+        return closing(native)
+
+    def _level_sizes(self, wsi, native):
+        if 'level_sizes' not in wsi._metadata:
+            sizes = (list(native.level_dimensions) if wsi.backend == 'openslide'
+                     else [self._level_size(level) for level in self._tiff_levels(native)])
+            if wsi._native is not None:
+                wsi._metadata['level_sizes'] = sizes
+            return sizes
+        return wsi._metadata['level_sizes']
+
+    def _native_spacing(self, wsi, native):
+        if 'native_mpp' in wsi._metadata:
+            return wsi._metadata['native_mpp']
+        mpp = (self._openslide_native_mpp(native, wsi.path) if wsi.backend == 'openslide'
+               else self._tiff_native_mpp(native, wsi.path))
+        if wsi._native is not None:
+            wsi._metadata['native_mpp'] = mpp
+        return mpp
+
+    def get_size(self, wsi: WSIHandle, level: int = 0) -> tuple[int, int]:
+        with self._use(wsi) as native:
+            sizes = self._level_sizes(wsi, native)
+            if not 0 <= level < len(sizes):
                 raise IndexError(f"Level {level} is not available in {wsi.path.name}.")
-            return self._level_size(levels[level])
+            return tuple(int(v) for v in sizes[level])
+
+    def get_objective_power(self, wsi: WSIHandle) -> float:
+        """Read calibrated objective metadata; never infer it from MPP."""
+        if 'objective_power' in wsi._metadata:
+            return wsi._metadata['objective_power']
+        with self._use(wsi) as native:
+            if wsi.backend == 'openslide':
+                values = [native.properties.get(k) for k in ('openslide.objective-power', 'aperio.AppMag')]
+            else:
+                description = native.pages[0].description or ''
+                values = [m.group(1) for m in re.finditer(r'(?:^|[|;\s])AppMag\s*=\s*([0-9.eE+-]+)', description, re.I)]
+                # OME may have multiple objectives. Use only a referenced
+                # objective, or a single unambiguous declared objective.
+                ome = getattr(native, 'ome_metadata', None)
+                if ome:
+                    root = ET.fromstring(ome)
+                    objectives = [n for n in root.iter() if n.tag.split('}')[-1] == 'Objective']
+                    refs = {n.get('ID') for n in root.iter() if n.tag.split('}')[-1] == 'ObjectiveSettings'}
+                    selected = [n for n in objectives if n.get('ID') in refs] if refs else objectives
+                    values.extend(n.get('NominalMagnification') for n in selected)
+        values = [self._positive_mpp(v, 'Scanner objective power') for v in values if v is not None]
+        if not values:
+            raw = os.environ.get('WSI_OBJECTIVE_POWER')
+            if raw is None:
+                raise ValueError(f'Cannot determine objective power for {wsi.path.name}; supply calibrated WSI_OBJECTIVE_POWER or use explicit physical resolution.')
+            values = [self._positive_mpp(raw, 'WSI_OBJECTIVE_POWER')]
+        if any(not math.isclose(v, values[0], rel_tol=1e-6) for v in values):
+            raise ValueError(f'Conflicting objective power metadata for {wsi.path.name}: {values}')
+        wsi._metadata['objective_power'] = values[0]
+        return values[0]
 
     def get_mpp(self, wsi: WSIHandle, level: int = 0) -> tuple[float, float]:
-        if wsi.backend == "openslide":
-            slide = self._open_openslide(wsi.path)
-            try:
-                if not 0 <= level < slide.level_count:
-                    raise IndexError(
-                        f"Level {level} is not available in {wsi.path.name}."
-                    )
-                native_x, native_y = self._openslide_native_mpp(slide, wsi.path)
-                width0, height0 = slide.level_dimensions[0]
-                width, height = slide.level_dimensions[level]
-                return (native_x * width0 / width, native_y * height0 / height)
-            finally:
-                slide.close()
-        with self._open_tiff(wsi.path) as tif:
-            levels = self._tiff_levels(tif)
-            if not 0 <= level < len(levels):
+        with self._use(wsi) as native:
+            sizes = self._level_sizes(wsi, native)
+            if not 0 <= level < len(sizes):
                 raise IndexError(f"Level {level} is not available in {wsi.path.name}.")
-            native_x, native_y = self._tiff_native_mpp(tif, wsi.path)
-            width0, height0 = self._level_size(levels[0])
-            width, height = self._level_size(levels[level])
+            native_x, native_y = self._native_spacing(wsi, native)
+            width0, height0 = sizes[0]
+            width, height = sizes[level]
             return (native_x * width0 / width, native_y * height0 / height)
 
     def get_size_and_mpp(
         self, wsi: WSIHandle, *, read_mpp: bool = True
     ) -> tuple[tuple[int, int], tuple[float, float] | None]:
-        if wsi.backend == "openslide":
-            slide = self._open_openslide(wsi.path)
-            try:
-                size = tuple(int(value) for value in slide.level_dimensions[0])
-                spacing = (
-                    self._openslide_native_mpp(slide, wsi.path) if read_mpp else None
-                )
-                return size, spacing
-            finally:
-                slide.close()
-        with self._open_tiff(wsi.path) as tif:
-            levels = self._tiff_levels(tif)
-            return self._level_size(levels[0]), self._tiff_native_mpp(
-                tif, wsi.path
-            ) if read_mpp else None
+        with self._use(wsi) as native:
+            size = tuple(int(v) for v in self._level_sizes(wsi, native)[0])
+            spacing = self._native_spacing(wsi, native) if read_mpp else None
+            return size, spacing
 
     def get_effective_mpp(
         self, wsi: WSIHandle, image_shape: tuple[int, ...]
@@ -122,8 +163,8 @@ class NativeWSIReader:
     ) -> np.ndarray:
         target_x, target_y = self._normalise_target_mpp(mpp)
         if wsi.backend == "openslide":
-            return self._read_openslide_at_mpp(wsi.path, target_x, target_y)
-        return self._read_tiff_at_mpp(wsi.path, target_x, target_y)
+            return self._read_openslide_at_mpp(wsi.path, target_x, target_y, wsi=wsi)
+        return self._read_tiff_at_mpp(wsi.path, target_x, target_y, wsi=wsi)
 
     def _open_openslide(self, path: Path):
         try:
@@ -138,6 +179,29 @@ class NativeWSIReader:
             raise RuntimeError(
                 f"OpenSlide could not open {path.name}. Set WSI_READER = 'tifffile' for ordinary TIFF files."
             ) from exc
+
+    def spacing_from_openslide(self, slide: Any, path: str | Path) -> tuple[float, float]:
+        """Resolve calibrated spacing from an existing OpenSlide handle."""
+        return self._openslide_native_mpp(slide, Path(path))
+
+    def initialize_trident(self, wsi, path):
+        """Use calibrated source MPP if TRIDENT cannot extract it itself."""
+        try:
+            wsi._lazy_initialize()
+        except RuntimeError as exc:
+            cause = exc.__cause__
+            if not isinstance(cause, ValueError) or 'Unable to extract MPP' not in str(cause):
+                raise
+            native = getattr(wsi, 'img', None)
+            if native is None:
+                raise
+            from segmenteer.wsi.resolution import scalar_mpp
+            spacing = self.spacing_from_openslide(native, path)
+            wsi.mpp = round(scalar_mpp(spacing), 4)
+            native.close()
+            wsi.img = None
+            wsi._lazy_initialize()
+        return wsi
 
     def _openslide_native_mpp(self, slide: Any, path: Path) -> tuple[float, float]:
         props = slide.properties
@@ -210,24 +274,45 @@ class NativeWSIReader:
             return 0
         return min(eligible)[1]
 
+    @staticmethod
+    def _guard_decode(width: int, height: int) -> None:
+        """Reject image sizes exceeding the configured pixel limit before allocation."""
+        limit = int(os.environ.get("SEGMENTEER_MAX_DECODE_PIXELS", "100000000"))
+        if limit <= 0:
+            raise ValueError("SEGMENTEER_MAX_DECODE_PIXELS must be positive")
+        if width * height > limit:
+            raise MemoryError(f"Selected WSI level {width}x{height} exceeds decode limit {limit} pixels; use a suitable pyramid or explicitly raise SEGMENTEER_MAX_DECODE_PIXELS")
+
     def _read_openslide_at_mpp(
-        self, path: Path, target_x: float, target_y: float
+        self, path: Path, target_x: float, target_y: float, *, wsi: WSIHandle | None = None
     ) -> np.ndarray:
-        slide = self._open_openslide(path)
-        try:
-            native_x, native_y = self._openslide_native_mpp(slide, path)
-            width0, height0 = slide.level_dimensions[0]
+        wsi = wsi if wsi is not None else WSIHandle(path, 'openslide')
+        with self._use(wsi) as slide:
+            native_x, native_y = self._native_spacing(wsi, slide)
+            width0, height0 = self._level_sizes(wsi, slide)[0]
             requested_size = self._target_size(
                 width0, height0, native_x, native_y, target_x, target_y
             )
-            level = self._choose_level(list(slide.level_dimensions), requested_size)
-            width, height = slide.level_dimensions[level]
-            image = np.asarray(
-                slide.read_region((0, 0), level, (width, height)).convert("RGB")
-            )
-        finally:
-            slide.close()
-        return self._resample_to_size(image, requested_size)
+            level = self._choose_level(self._level_sizes(wsi, slide), requested_size)
+            width, height = self._level_sizes(wsi, slide)[level]
+            from segmenteer.benchmark.profiling import observe_slide_read
+            observe_slide_read(reader='openslide', native_dimensions=(width0, height0),
+                               native_mpp=(native_x, native_y), requested_mpp=(target_x, target_y),
+                               requested_dimensions=requested_size, source_level=level,
+                               source_level_dimensions=(width, height))
+            self._guard_decode(width, height)
+            self._guard_decode(*requested_size)
+            region = slide.read_region((0, 0), level, (width, height))
+            alpha = region.getchannel('A') if 'A' in region.getbands() else None
+            if alpha is not None and alpha.getextrema()[0] < 255:
+                background = Image.new('RGB', region.size, (255, 255, 255))
+                background.paste(region, mask=alpha)
+                image = np.asarray(background)
+            else:
+                image = np.asarray(region.convert('RGB'))
+        result = self._resample_to_size(image, requested_size)
+        observe_slide_read(actual_input_shape=tuple(result.shape))
+        return result
 
     def _open_tiff(self, path: Path):
         try:
@@ -345,23 +430,34 @@ class NativeWSIReader:
         return tag.value if tag is not None else None
 
     def _read_tiff_at_mpp(
-        self, path: Path, target_x: float, target_y: float
+        self, path: Path, target_x: float, target_y: float, *, wsi: WSIHandle | None = None
     ) -> np.ndarray:
-        with self._open_tiff(path) as tif:
+        wsi = wsi if wsi is not None else WSIHandle(path, 'tifffile')
+        with self._use(wsi) as tif:
             levels = self._tiff_levels(tif)
-            native_x, native_y = self._tiff_native_mpp(tif, path)
-            width0, height0 = self._level_size(levels[0])
+            native_x, native_y = self._native_spacing(wsi, tif)
+            width0, height0 = self._level_sizes(wsi, tif)[0]
             requested_size = self._target_size(
                 width0, height0, native_x, native_y, target_x, target_y
             )
             level_idx = self._choose_level(
-                [self._level_size(level) for level in levels], requested_size
+                self._level_sizes(wsi, tif), requested_size
             )
             level = levels[level_idx]
+            from segmenteer.benchmark.profiling import observe_slide_read
+            decode_size = self._level_size(level)
+            observe_slide_read(reader='tifffile', native_dimensions=(width0, height0),
+                               native_mpp=(native_x, native_y), requested_mpp=(target_x, target_y),
+                               requested_dimensions=requested_size, source_level=level_idx,
+                               source_level_dimensions=decode_size)
+            self._guard_decode(*decode_size)
+            self._guard_decode(*requested_size)
             array = self._normalise_tiff_array(
                 level.asarray(), getattr(level, "axes", "")
             )
-        return self._resample_to_size(array, requested_size)
+        result = self._resample_to_size(array, requested_size)
+        observe_slide_read(actual_input_shape=tuple(result.shape))
+        return result
 
     @staticmethod
     def _normalise_target_mpp(

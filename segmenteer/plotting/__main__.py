@@ -18,7 +18,7 @@ def main(argv=None):
     parser.add_argument("--min-method-slides", type=int, default=1)
     parser.add_argument("--matched", action="store_true")
     parser.add_argument("--timings", type=Path,
-        help="benchmark output directory with per-slide timing JSONs, or timing CSV; default: metrics parent directory")
+        help="benchmark output directory (SQLite or legacy JSON), or timing CSV; default: metrics parent directory")
     parser.add_argument("--pareto-timing-scope", choices=["available", "matched"], default=None,
         help="timing samples for Pareto: all available or only plotted accuracy slides; defaults to matched with --matched")
     parser.add_argument("--min-pareto-timing-slides", type=int, default=5,

@@ -63,6 +63,9 @@ def entropy_masker(
 
 
 class OtsuTissueSegmenter(NumpySegmenter):
+    _algorithm_timing_phase = "algorithm_only"
+    _native_postprocessing_absent = True
+
     def __init__(self, mpp: float | None = 20, *args, **kwargs):
         if mpp is None:
             mpp = 20
@@ -80,6 +83,9 @@ class OtsuTissueSegmenter(NumpySegmenter):
 
 
 class LiTissueSegmenter(NumpySegmenter):
+    _algorithm_timing_phase = "algorithm_only"
+    _native_postprocessing_absent = True
+
     def __init__(self, mpp: float | None = 20, *args, **kwargs):
         if mpp is None:
             mpp = 20
@@ -97,6 +103,9 @@ class LiTissueSegmenter(NumpySegmenter):
 
 
 class YenTissueSegmenter(NumpySegmenter):
+    _algorithm_timing_phase = "algorithm_only"
+    _native_postprocessing_absent = True
+
     def __init__(self, mpp: float | None = 20, *args, **kwargs):
         if mpp is None:
             mpp = 20

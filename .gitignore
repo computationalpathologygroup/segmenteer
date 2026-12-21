@@ -285,3 +285,11 @@ marimo/_lsp/
 __marimo__/
 
 
+
+# Prepared local runtimes and immutable tracked manifests
+.venv-*/
+.python/
+.bootstrap/
+.install/
+container-models/
+!scripts/upstream-sources.json

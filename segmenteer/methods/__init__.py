@@ -23,6 +23,7 @@ _EXPORTS = {
         "segmenteer.methods.classical.threshold",
         "YenTissueSegmenter",
     ),
+    "EntropyMaskerNative": ("segmenteer.methods.classical.entropy_masker_native", "EntropyMaskerNative"),
     "EntropyMaskerSegmenter": (
         "segmenteer.methods.classical.threshold",
         "EntropyMaskerSegmenter",
@@ -48,6 +49,7 @@ _EXPORTS = {
         "segmenteer.methods.classical.background_subtractor",
         "BackgroundSubtractorMOG2Segmenter",
     ),
+    "HSVVirchow": ("segmenteer.methods.classical.hsv_reference", "HSVVirchow"),
     "HSVThresholdSegmenter": (
         "segmenteer.methods.classical.hsv_threshold",
         "HSVThresholdSegmenter",
@@ -56,6 +58,8 @@ _EXPORTS = {
         "segmenteer.methods.classical.hsv_threshold_v2",
         "HSVThreshold_v2",
     ),
+    "RTLucassenSlideSegmenterV2": ("segmenteer.methods.dl.rtlucassen_v2", "RTLucassenSlideSegmenterV2"),
+    "TRIDENTRTLucassenSlideSegmenterV2": ("segmenteer.methods.dl.trident", "TRIDENTRTLucassenSlideSegmenterV2"),
     "RTLucassenSlideSegmenter": (
         "segmenteer.methods.dl.rtlucassen",
         "RTLucassenSlideSegmenter",

@@ -178,7 +178,7 @@ def create_app(
         )
 
     def _read_geojson(path: Path | None, label: str) -> dict:
-        if path is None or not path.is_file():
+        if path is None or (path.suffix.casefold() != ".mask" and not path.is_file()):
             raise HTTPException(404, f"{label} file not found")
         try:
             payload = (

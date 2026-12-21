@@ -57,8 +57,7 @@ def _fetch_upstream(destination: Path, revision: str) -> Path:
             "Install git, or provide upstream_dir=... with a checkout."
         )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    # Git maintains lockfiles in the checkout directory.  Keep those operations
-    # off network-mounted model shares (and use TMPDIR/SEGMENTEER_TEMP_DIR if set).
+    # Keep Git lockfiles off network-mounted model shares; honor TMPDIR/SEGMENTEER_TEMP_DIR.
     temp_parent = os.environ.get("SEGMENTEER_TEMP_DIR")
     if temp_parent:
         temp_path = Path(temp_parent).expanduser()
@@ -96,8 +95,7 @@ def _fetch_upstream(destination: Path, revision: str) -> Path:
                 f"{result.stderr.strip()}"
             )
         try:
-            # Copy rather than rename across filesystems.  copyfile deliberately
-            # avoids preserving or changing file modes on the network destination.
+            # Copy across filesystems without preserving file modes on the destination.
             shutil.copytree(
                 clone,
                 stage,
@@ -348,7 +346,7 @@ def _entrypoint_for_repo(repo: Path, explicit: str | None) -> tuple[Path, str]:
             + '. Specify a verified entrypoint="relative/path.py:function".'
         )
 
-    # Reject unverified scripts rather than substituting a different method.
+    # Reject unverified detector scripts.
     sample = (
         ", ".join(
             f"{item['path'].relative_to(repo)}:{item['signature']}"
