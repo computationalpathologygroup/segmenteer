@@ -48,8 +48,8 @@ entropymasker = [
 ]
 # Shared deep-learning runtime.
 torch = [
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
 ]
 
 # Deep-learning methods.
@@ -70,42 +70,42 @@ atlaspatch-sam2 = [
     "sam-2",
 ]
 cpg = [
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
     "trident",
 ]
 fastsam = [
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
     "ultralytics>=8.4.6",
 ]
 grandqc = [
     "segmentation-models-pytorch>=0.5.0",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
     "tqdm>=4.67.0",
 ]
 hest = [
     "huggingface-hub>=0.36.0",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
 ]
 pathprofiler = [
     "huggingface-hub>=0.36.0",
     "trident",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
 ]
 rtlucassen = [
     "slidesegmenter",
     "trident",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
 ]
 trident = [
     "trident",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
 ]
 
 # Shared deep-learning method dependencies.
@@ -117,8 +117,8 @@ dl = [
     "tissue-segmentation",
     "segmentation-models-pytorch>=0.5.0",
     "slidesegmenter",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
     "tqdm>=4.67.0",
     "trident",
     "ultralytics>=8.4.6",
@@ -156,8 +156,8 @@ all = [
     "scikit-learn>=1.7.2",
     "segmentation-models-pytorch>=0.5.0",
     "slidesegmenter",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
     "tqdm>=4.67.0",
     "trident",
     "ultralytics>=8.4.6",
@@ -184,8 +184,8 @@ double-pass = ["opencv-python-headless>=4.11.0.86", "scikit-learn>=1.7.2", "open
 cx-tissueseg = ["conflux-segmentation>=0.5.0", "huggingface-hub>=0.36.0"]
 icgi = [
     "nnunetv2",
-    "torch==2.7.1",
-    "torchvision==0.22.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
     "gdown>=6.4.2",
 ]
 wsidicom = ["wsidicom>=0.20.0"]
